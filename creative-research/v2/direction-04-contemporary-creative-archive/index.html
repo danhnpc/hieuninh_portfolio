@@ -1,0 +1,53 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ninh Phan Quang Hieu — Creative Archive</title>
+<meta name="theme-color" content="#eeeee9"><link rel="preload" href="fonts/BeVietnamPro-latin-normal-5.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<section id="intro" aria-label="Opening film" hidden>
+  <div id="introFix">
+    <video id="introVideo" muted playsinline preload="metadata" aria-label="Opening film" data-src="../../../Editable%20Portfolio%20Website_files/Video/map_effect.mp4#t=0.5"></video>
+    <div id="introVeil"></div>
+  </div>
+  <div class="intro-bar">
+    <span>Hieu Ninh</span>
+    <button id="introMute">Unmute</button>
+    <button id="introPause">Pause</button>
+    <button data-rm-toggle aria-pressed="false">Reduce motion</button>
+  </div>
+  <button id="introPlay" aria-label="Play with sound"><span aria-hidden="true">▶</span><small>Play with sound</small></button>
+  <p id="filmStatus" role="status" hidden>Film unavailable. Skip intro to explore the portfolio.</p>
+  <div class="intro-bar lower">
+    <button id="scrollCue">Scroll down to see more ↓</button>
+    <button id="introSkip">Skip intro ↘</button>
+  </div>
+  <button id="introHint" hidden>View portrait ↓</button>
+</section>
+<header><a class="wordmark" href="#main"><i></i>HN Archive</a>
+<nav><a href="#work">Selected Work</a><a href="#archive">Index <sup>14</sup></a><a href="#contact">Contact ↗</a></nav></header>
+<main id="main" tabindex="-1">
+<section id="portrait">
+<div class="print"><img src="../../../Editable%20Portfolio%20Website_files/icon/avatar.jpg" width="960" height="951" fetchpriority="high" alt="Hieu in a denim jacket among autumn leaves"><span>HN / 000</span></div>
+<h1 translate="no">Ninh Phan<br>Quang Hieu</h1>
+<div class="info"><div id="tabs" role="group" aria-label="Disciplines"></div><div id="note" aria-live="polite"></div></div>
+<a class="down" href="#work">Explore 3 Highlights ↓</a>
+</section>
+<section id="work"><h2>Selected Work</h2><div id="wall"></div></section>
+<section id="archive"><h2>Index <sup id="count" aria-live="polite"></sup></h2>
+<div class="tools"><div id="filters" role="group" aria-label="Project filters"></div>
+<input id="search" type="search" name="project" autocomplete="off" aria-label="Search projects" placeholder="Search, e.g. Cupid…">
+<select aria-label="Project order"><option value="id">Record No.</option><option value="az">A–Z</option></select></div>
+<div id="list"></div><div id="empty" hidden>No projects match. <button>Clear Filters</button></div>
+</section></main>
+<article hidden tabindex="-1"></article>
+<footer id="contact"><div><h2>Hieu Ninh</h2><p>Design, video editing, AI artwork and photography.</p></div>
+<a href="mailto:quanghieu7535@gmail.com">quanghieu7535@gmail.com ↗</a>
+<div><button data-rm-toggle aria-pressed="false">Reduce Motion</button><a href="../index.html">Compare Concepts ↗</a></div></footer>
+<dialog aria-label="Image viewer"><div class="bar"><button id="close">Close ×</button><output></output><button id="prev">← Previous</button><button id="next">Next →</button></div><img width="1280" height="800" alt=""></dialog>
+<script src="catalogue.js"></script><script src="intro.js"></script><script src="archive.js"></script>
+</body></html>
+

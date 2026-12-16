@@ -1,0 +1,76 @@
+---
+import Layout from '../../shared/Layout.astro';
+import Intro from '../../shared/Intro.astro';
+import Artwork from '../../shared/Artwork.astro';
+import { identityPoints, portrait, projects } from '../../shared/catalog';
+import { archive02, detail02, local } from '../../shared/paths';
+import WorkHeader from '../../concepts/typographic/WorkHeader.astro';
+import '../../concepts/typographic/editorial.css';
+import '../../concepts/typographic/typographic.css';
+---
+
+<Layout theme="paper" title="Typographic Gravity — Ninh Phan Quang Hiếu" description="A portfolio of motion, design, and AI artwork by Ninh Phan Quang Hiếu.">
+  <main id="main-content" class="tg-work tg-home">
+    <Intro targetId="identity" />
+    <section class="tg-identity" id="identity" aria-labelledby="tg-name" tabindex="-1" data-type-identity>
+      <div class="tg-stage" data-type-stage>
+        <WorkHeader />
+        <div class="tg-identity-grid">
+          <div class="tg-type-name" data-type-name>
+            <p class="tg-work-label">Video Editor &amp; Motion Designer</p>
+            <h1 id="tg-name" translate="no"><span>Ninh Phan</span><span>Quang Hiếu</span></h1>
+          </div>
+          <figure class="tg-photo" data-type-portrait>
+            <img src={local(portrait.src)} width={portrait.width} height={portrait.height} alt={portrait.alt} />
+          </figure>
+          <div class="tg-letter-stage" data-type-letter aria-hidden="true">
+            <span class="tg-letter-poster">H</span>
+            <div class="tg-letter-webgl" data-type-canvas></div>
+          </div>
+        </div>
+        <div class="tg-identity-notes">
+          <h2 class="tg-work-label">Fields of Work</h2>
+          <div class="tg-markers">
+            {identityPoints.map((point) => (
+              <details class="tg-marker" data-type-marker={point.id}>
+                <summary>{point.label}</summary>
+                <p>{point.description} <a href={detail02(point.project.slug)}>{point.project.title} <span aria-hidden="true">↗</span></a></p>
+              </details>
+            ))}
+          </div>
+          <a class="tg-jump" href="#selected-work">Selected Work <span aria-hidden="true">↓</span></a>
+        </div>
+      </div>
+    </section>
+    <section class="tg-chapters" id="selected-work" aria-labelledby="tg-work-title">
+      <header class="tg-chapters-heading">
+        <h2 id="tg-work-title">Selected<br />Work<span>.</span></h2>
+        <a class="tg-jump" href={archive02}>Work Archive <span aria-hidden="true">↗</span></a>
+      </header>
+      {projects.map((project, index) => (
+        <article class:list={['tg-chapter', `tg-chapter--${project.lead}`]} data-type-chapter>
+          <header>
+            <p class="tg-work-label"><span aria-hidden="true">{String(index + 1).padStart(2, '0')} / </span>{project.format}</p>
+            <h3><a href={detail02(project.slug)} translate="no">{project.title} <span aria-hidden="true">↗</span></a></h3>
+            <p>{project.description}</p>
+          </header>
+          <div class="tg-chapter-art" data-type-media>
+            <Artwork image={project.cover} />
+            {project.lead === 'image' && project.artwork[0] && <Artwork image={project.artwork[0]} />}
+          </div>
+        </article>
+      ))}
+    </section>
+    <footer class="tg-home-footer">
+      <p>Ninh Phan Quang Hiếu</p>
+      <a class="tg-jump" href={archive02}>Work Archive <span aria-hidden="true">↗</span></a>
+      <a class="tg-jump" href={local('')}>Concept Index <span aria-hidden="true">↗</span></a>
+    </footer>
+  </main>
+</Layout>
+
+<script>
+  import { setupTypographic } from '../../concepts/typographic/motion';
+  const identity = document.querySelector<HTMLElement>('[data-type-identity]');
+  if (identity) setupTypographic(identity);
+</script>

@@ -1,0 +1,19 @@
+---
+import type { Project } from './catalog';
+import { local } from './paths';
+
+interface Props { project: Project; }
+const { project } = Astro.props;
+const descriptionId = `${project.slug}-film-description`;
+---
+
+{project.film && (
+  <figure class="project-film">
+    <video controls playsinline preload="none" width={project.film.width} height={project.film.height}
+      poster={local(project.cover.src)} aria-label={`${project.title} film`} aria-describedby={descriptionId}>
+      <source src={local(project.film.src)} type="video/mp4" />
+      <a href={local(project.film.src)}>Open {project.title} Film</a>
+    </video>
+    <figcaption id={descriptionId}>{project.film.description}</figcaption>
+  </figure>
+)}

@@ -1,0 +1,49 @@
+:root {
+  /* Surfaces: projection black + cool reel greys (not cream) */
+  --ink-0: #090C0E;
+  --ink-1: #11171B;
+  --ink-2: #1A2229;
+  --line-d: #2B363E;
+  --reel: #D8DDE0;
+  --reel-2: #E7EBED;
+  --paper: #F3F5F6;
+  --line-l: #AEB8BE;
+  /* Text */
+  --txt-d: #EDF0F1;
+  --mut-d: #A3B1B9;
+  --txt-l: #0B1013;
+  --mut-l: #43525B;
+  /* Accent, sampled from the portrait (trousers orange, jacket denim) */
+  --signal: #FF6A2B;
+  --signal-deep: #A93A0A;
+  --denim: #2D4D74;
+  --denim-lt: #9DB9DA;
+
+  /* Type */
+  --f-sans: 'Archivo', 'Arial Narrow', Arial, sans-serif;
+  --f-serif: 'Noto Serif Display', Georgia, 'Times New Roman', serif;
+  --f-mono: 'JetBrains Mono', Consolas, 'Courier New', monospace;
+  --t-hero: clamp(3.4rem, 11vw, 10.5rem);
+  --t-1: clamp(2.6rem, 6.4vw, 6rem);
+  --t-2: clamp(1.9rem, 3.6vw, 3.4rem);
+  --t-3: clamp(1.35rem, 2.1vw, 1.85rem);
+  --t-body: clamp(1rem, 1.05vw, 1.0625rem);
+  --t-cap: 0.75rem; /* 12px: smallest functional text */
+
+  /* Layout */
+  --header-h: 56px;
+  --pad: clamp(1.1rem, 3.2vw, 3rem);
+  --wrap: 1360px;
+
+  /* Motion tokens (mapped to view-transition classes in transitions.css) */
+  --ease: cubic-bezier(0.2, 0.7, 0.1, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.25, 1);
+  --duration-exit: 150ms;
+  --duration-enter: 210ms;
+  --duration-move: 400ms;
+  --duration-morph: 620ms;
+
+  /* Film-stock sprocket tile (solid shapes, no gradients) */
+  --sprocket: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='16'%3E%3Crect x='8' y='4' width='12' height='8' rx='2' fill='%23D8DDE0'/%3E%3C/svg%3E");
+  --sprocket-d: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='16'%3E%3Crect x='8' y='4' width='12' height='8' rx='2' fill='%2311171B'/%3E%3C/svg%3E");
+}

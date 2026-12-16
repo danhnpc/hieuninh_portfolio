@@ -1,0 +1,38 @@
+---
+import Layout from '../../../shared/Layout.astro';
+import Artwork from '../../../shared/Artwork.astro';
+import { projects } from '../../../shared/catalog';
+import { detail02 } from '../../../shared/paths';
+import WorkHeader from '../../../concepts/typographic/WorkHeader.astro';
+import '../../../concepts/typographic/editorial.css';
+---
+
+<Layout theme="paper" title="Work Archive — Typographic Gravity" description="Three projects by Ninh Phan Quang Hiếu spanning lyric video, AI artwork, and an augmented-reality book.">
+  <div class="tg-work">
+    <WorkHeader />
+    <main id="main-content" class="tg-work-main">
+      <header class="tg-work-title">
+        <p class="tg-work-label">Ninh Phan Quang Hiếu</p>
+        <h1>Work<br />Archive<span>.</span></h1>
+      </header>
+      <ol class="tg-index" aria-label="Projects">
+        {projects.map((project, index) => (
+          <li>
+            <a class="tg-index-link" href={detail02(project.slug)}>
+              <span class="tg-index-no" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+              <div class="tg-index-type">
+                <p class="tg-work-label">{project.format}</p>
+                <h2 translate="no">{project.title}</h2>
+                <p>{project.description}</p>
+              </div>
+              <div class:list={['tg-index-preview', `tg-index-preview--${project.lead}`]}>
+                <Artwork image={project.cover} decorative eager={index === 0} />
+              </div>
+              <span class="tg-index-arrow" aria-hidden="true">↗</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </main>
+  </div>
+</Layout>

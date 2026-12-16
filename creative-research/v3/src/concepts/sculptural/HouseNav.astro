@@ -1,0 +1,14 @@
+---
+import { archive01, concept01, local } from '../../shared/paths';
+
+interface Props { home?: boolean; }
+const { home = false } = Astro.props;
+---
+
+<header class="house-nav wrap">
+  <a class="house-nav__wordmark" href={home ? local('') : concept01 + '#identity'} aria-label={home ? 'N.H. Concept Index' : 'N.H. Portfolio Home'}>N<span>.</span>H<span>.</span></a>
+  <nav aria-label="Portfolio navigation">
+    <a href={home ? '#selected-work' : concept01 + '#identity'}>{home ? 'Selected Work' : 'Identity'}</a>
+    <a href={archive01}>Archive</a>
+  </nav>
+</header>

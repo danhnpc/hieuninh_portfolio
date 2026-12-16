@@ -1,0 +1,57 @@
+﻿<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ninh Phan Quang Hieu — Selected work</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<section id="intro" aria-label="Opening film" hidden>
+  <div id="introFix">
+    <video id="introVideo" muted playsinline preload="metadata" aria-label="Opening film" data-src="../../../Editable%20Portfolio%20Website_files/Video/map_effect.mp4#t=0.5"></video>
+    <div id="introVeil"></div>
+  </div>
+  <div class="intro-bar">
+    <span>Hieu Ninh</span>
+    <button id="introMute">Unmute</button>
+    <button id="introPause">Pause</button>
+    <button data-rm-toggle aria-pressed="false">Reduce motion</button>
+  </div>
+  <button id="introPlay" aria-label="Play with sound"><span aria-hidden="true">▶</span><small>Play with sound</small></button>
+  <p id="filmStatus" role="status" hidden>Film unavailable. Skip intro to explore the portfolio.</p>
+  <div class="intro-bar lower">
+    <button id="scrollCue">Scroll down to see more ↓</button>
+    <button id="introSkip">Skip intro ↘</button>
+  </div>
+  <button id="introHint" hidden>View portrait ↓</button>
+</section>
+<main id="main">
+<header><a aria-label="Back to opening film" class="wordmark" href="#intro">hn<span>✳</span></a><nav><a href="#work">Selected work</a><a href="#contact">Contact ↗</a></nav></header>
+<section id="portrait">
+<div class="photo">
+<img src="../../../Editable%20Portfolio%20Website_files/icon/avatar.jpg" alt="Hieu outdoors in a denim jacket">
+<svg viewBox="0 0 450 490" aria-hidden="true"><path pathLength="1" d="M57 308C-56 486 130 403 300 272S480 51 390 100Q357 116 328 142"/><path pathLength="1" d="M378 89l26 39m-33-4 40-30m-22-8 4 50m-27-28 47 6"/></svg>
+</div>
+<div class="bio">
+<h1>Ninh Phan<br><em>Quang Hieu</em></h1>
+<div class="disciplines" aria-label="Explore disciplines" role="group">
+<button aria-pressed="true">Animation</button><button aria-pressed="false">Design</button><button aria-pressed="false">Photography</button>
+</div>
+<p id="note" aria-live="polite"></p>
+</div>
+</section>
+<section id="work"><h2>Selected <em>work</em></h2><div id="projects"></div></section>
+<footer id="contact"><h2>Get in <em>touch</em></h2>
+<a class="mail" href="mailto:quanghieu7535@gmail.com">quanghieu7535@gmail.com ↗</a>
+<div><a href="#intro">Back to film ↑</a><button data-rm-toggle aria-pressed="false">Reduce motion</button></div></footer>
+</main>
+<dialog aria-labelledby="title"><div class="viewer">
+<header><h2 id="title"></h2><button id="close">Close ×</button></header>
+<div id="media"></div>
+<div class="controls"><button id="prev">← Previous</button><output></output><button id="next">Next →</button></div>
+</div></dialog>
+<script src="intro.js"></script><script src="work.js"></script>
+</body></html>
+

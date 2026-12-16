@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ninh Phan Quang Hieu | Portfolio, Experimental Playground V2</title>
+<meta name="description" content="Concept prototype: Experimental Digital Playground direction for the portfolio of Ninh Phan Quang Hieu.">
+<meta name="theme-color" content="#2459D9">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="bar">
+  <nav class="bar__in" aria-label="Primary">
+    <a class="brand" href="#/" data-nav="home"><span class="brand__tile">NPQ</span><span class="brand__txt">Hieu<small>Playground V2</small></span></a>
+    <div class="bar__links">
+      <a href="#/work" data-nav="work">Work</a>
+      <a href="#/capabilities" data-nav="capabilities">Capabilities</a>
+      <a href="#/about" data-nav="about">About</a>
+      <a href="#/contact" data-nav="contact">Contact</a>
+      <a href="#/reveal-states" data-nav="reveal-states">Reveal states</a>
+      <button type="button" class="pill" data-rm-toggle aria-pressed="false">Reduce motion</button>
+    </div>
+    <button type="button" class="pill bar__menu" id="menu-btn" aria-expanded="false" aria-controls="menu">Menu</button>
+  </nav>
+</header>
+
+<div class="menu" id="menu" role="dialog" aria-modal="true" aria-label="Menu" hidden>
+  <button type="button" class="pill menu__close" id="menu-close">Close</button>
+  <a href="#/work" data-nav="work"><small>01</small>Work</a>
+  <a href="#/capabilities" data-nav="capabilities"><small>02</small>Capabilities</a>
+  <a href="#/about" data-nav="about"><small>03</small>About</a>
+  <a href="#/contact" data-nav="contact"><small>04</small>Contact</a>
+  <a href="#/reveal-states" data-nav="reveal-states"><small>05</small>Reveal states</a>
+  <button type="button" class="pill menu__rm" data-rm-toggle aria-pressed="false">Reduce motion</button>
+</div>
+
+<!-- Opening video intro: same behaviour as V1 (map_effect.mp4, play button, scroll fades opacity and volume,
+     pause when scrolled past, resume on scroll up, hint near the end). Changes: sound only after a click,
+     no forced auto-scroll, skip + mute controls, reduced-motion still. -->
+<section id="intro" class="intro" aria-label="Opening video">
+  <div class="intro__fix" id="introFix" aria-hidden="true">
+    <video id="introVideo" muted loop playsinline preload="metadata" src="../../../Editable%20Portfolio%20Website_files/Video/map_effect.mp4#t=0.5"></video>
+    <div class="intro__veil" id="introVeil"></div>
+  </div>
+  <div class="intro__ui">
+    <p class="intro__kicker">Ninh Phan Quang Hieu / Portfolio V2</p>
+    <button type="button" class="intro__play" id="introPlay" aria-label="Play the opening video with sound">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="36,26 76,50 36,74"/></svg>
+      <span>Play with sound</span>
+    </button>
+    <div class="intro__tools">
+      <button type="button" class="pill pill--dark" id="introMute" aria-pressed="true">Sound off</button>
+      <button type="button" class="pill pill--yellow" id="introSkip">Skip intro</button>
+    </div>
+    <button type="button" class="intro__hint" id="introHint" aria-label="Scroll down to see more">
+      <span>Scroll down to see more</span><i aria-hidden="true">&darr;</i>
+    </button>
+  </div>
+</section>
+
+<div class="vh" id="live" role="status" aria-live="polite"></div>
+<main id="main" tabindex="-1"></main>
+<footer class="foot">
+  <div class="wrap foot__in">
+    <span>Ninh Phan Quang Hieu / Concept 02 prototype, not production</span>
+    <a href="mailto:quanghieu7535@gmail.com">quanghieu7535@gmail.com</a>
+  </div>
+</footer>
+<noscript><p style="padding:6rem 2rem">This prototype needs JavaScript. <a href="../../../index.html">Open the current portfolio</a>.</p></noscript>
+<script src="js/data.js"></script>
+<script src="js/intro.js"></script>
+<script src="js/reveal.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

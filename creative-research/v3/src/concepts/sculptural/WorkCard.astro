@@ -1,0 +1,31 @@
+---
+import Artwork from '../../shared/Artwork.astro';
+import type { Project } from '../../shared/catalog';
+import { detail01 } from '../../shared/paths';
+
+interface Props { project: Project; archive?: boolean; }
+const { project, archive = false } = Astro.props;
+---
+
+<article class:list={['work-card', `work-card--${project.lead}`]} data-work-card>
+  <a class="work-card__link" href={detail01(project.slug)}>
+    <div class="work-card__visual" data-work-media>
+      {project.lead === 'image' && !archive ? (
+        <div class="work-card__pair">
+          <Artwork image={project.cover} decorative />
+          {project.artwork[0] && <Artwork image={project.artwork[0]} decorative />}
+        </div>
+      ) : (
+        <div class="work-card__frame">
+          <Artwork image={project.cover} decorative />
+        </div>
+      )}
+    </div>
+    <div class="work-card__label">
+      <p class="eyebrow">{project.format}</p>
+      <h3 translate="no">{project.title}</h3>
+      <p class="work-card__description">{project.description}</p>
+      <span class="work-card__arrow" aria-hidden="true">↗</span>
+    </div>
+  </a>
+</article>

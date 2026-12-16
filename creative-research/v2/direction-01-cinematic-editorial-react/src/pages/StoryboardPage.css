@@ -1,0 +1,20 @@
+.sb { padding-block: clamp(2rem, 4vw, 3.5rem) clamp(3.5rem, 7vw, 6rem); }
+.sb__head { display: grid; gap: 0.8rem; margin-bottom: 2rem; max-width: 52rem; }
+.sb__h { font-size: var(--t-1); }
+.sb__h .ser, .sb__h2 .ser { color: var(--signal); }
+.sb__h2 { font-size: var(--t-2); margin: clamp(3rem, 6vw, 5rem) 0 1.5rem; }
+.sb__list { display: grid; gap: clamp(2rem, 4vw, 3.5rem); }
+.sb__row { display: grid; gap: 0.9rem; }
+.sb__note { display: grid; gap: 0.3rem; max-width: 60ch; }
+.sb__note b { font-size: var(--t-3); }
+.sb__note .mono { color: var(--signal); text-transform: uppercase; letter-spacing: 0.1em; }
+.sb__fig { margin: 0; display: grid; gap: 0.5rem; }
+.sb__stage { position: relative; border: 1px solid var(--line-d); overflow: hidden; }
+.sb__fig[data-layout='wide'] .sb__stage { width: 100%; height: min(780px, calc(56.25vw + 64px)); }
+.sb__fig[data-layout='narrow'] .sb__stage { width: 390px; max-width: 100%; height: 780px; }
+.sb__cap { color: var(--mut-d); display: flex; gap: 0.8rem; flex-wrap: wrap; align-items: baseline; text-transform: uppercase; letter-spacing: 0.08em; font-size: var(--t-cap); }
+.sb__cap b { font-weight: 500; color: var(--txt-d); font-family: var(--f-mono); }
+.sb__mobile { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.sb__mobile > li { min-width: 0; max-width: 100%; } .sb__fig[data-layout="narrow"] { max-width: 100%; }
+.sb__fig, .sb__cap { min-width: 0; max-width: 100%; } .sb__fig { width: 100%; }
+.sb__fig { grid-template-columns: minmax(0, 1fr); }

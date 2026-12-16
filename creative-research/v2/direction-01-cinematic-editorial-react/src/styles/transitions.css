@@ -1,0 +1,67 @@
+/* View-transition recipes (vercel-react-view-transitions, references/css-recipes.md), adapted.
+   What each motion communicates:
+   - morph / text-morph  : "same thing, going deeper" (card -> detail hero)
+   - nav-forward/back    : hierarchy depth (home > archive > project)
+   - next / prev         : ordered sequence (project to project)
+   - frame-next/prev     : ordered sequence inside a gallery
+   - fade-in/out, pop    : something appeared / disappeared (callout, lightbox)
+   - list identity       : same items, new arrangement (archive filters) */
+
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes slide { from { translate: var(--slide-offset); } to { translate: 0; } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes via-blur { 30% { filter: blur(2px); } }
+
+/* Live root: unnamed content keeps rendering, named groups animate above it */
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
+::view-transition { pointer-events: none; }
+
+/* Persistent chrome: the header never slides with page content */
+::view-transition-group(site-header) { animation: none; z-index: 100; }
+::view-transition-old(site-header) { display: none; }
+::view-transition-new(site-header) { animation: none; }
+
+/* Hierarchy */
+::view-transition-old(.nav-forward) { --slide-offset: -60px; animation: var(--duration-exit) ease-in both fade reverse, var(--duration-move) var(--ease-io) both slide reverse; }
+::view-transition-new(.nav-forward) { --slide-offset: 60px; animation: var(--duration-enter) ease-out var(--duration-exit) both fade, var(--duration-move) var(--ease-io) both slide; }
+::view-transition-old(.nav-back) { --slide-offset: 60px; animation: var(--duration-exit) ease-in both fade reverse, var(--duration-move) var(--ease-io) both slide reverse; }
+::view-transition-new(.nav-back) { --slide-offset: -60px; animation: var(--duration-enter) ease-out var(--duration-exit) both fade, var(--duration-move) var(--ease-io) both slide; }
+
+/* Ordered sequence between projects: a longer throw than hierarchy */
+::view-transition-old(.next) { --slide-offset: -120px; animation: var(--duration-exit) ease-in both fade reverse, 460ms var(--ease-io) both slide reverse; }
+::view-transition-new(.next) { --slide-offset: 120px; animation: var(--duration-enter) ease-out var(--duration-exit) both fade, 460ms var(--ease-io) both slide; }
+::view-transition-old(.prev) { --slide-offset: 120px; animation: var(--duration-exit) ease-in both fade reverse, 460ms var(--ease-io) both slide reverse; }
+::view-transition-new(.prev) { --slide-offset: -120px; animation: var(--duration-enter) ease-out var(--duration-exit) both fade, 460ms var(--ease-io) both slide; }
+
+/* Gallery frames: short throw */
+::view-transition-old(.frame-next) { --slide-offset: -36px; animation: 120ms ease-in both fade reverse, 300ms var(--ease-io) both slide reverse; }
+::view-transition-new(.frame-next) { --slide-offset: 36px; animation: 200ms ease-out 100ms both fade, 300ms var(--ease-io) both slide; }
+::view-transition-old(.frame-prev) { --slide-offset: 36px; animation: 120ms ease-in both fade reverse, 300ms var(--ease-io) both slide reverse; }
+::view-transition-new(.frame-prev) { --slide-offset: -36px; animation: 200ms ease-out 100ms both fade, 300ms var(--ease-io) both slide; }
+
+/* Appear / disappear */
+::view-transition-old(.fade-out) { animation: var(--duration-exit) ease-in fade reverse; }
+::view-transition-new(.fade-in) { animation: var(--duration-enter) ease-out var(--duration-exit) both fade; }
+::view-transition-new(.pop-in) { animation: 260ms var(--ease) both pop-in; }
+::view-transition-old(.pop-out) { animation: 160ms ease-in fade reverse both; }
+
+/* Shared element */
+::view-transition-group(.morph) { animation-duration: var(--duration-morph); animation-timing-function: var(--ease-io); }
+::view-transition-image-pair(.morph) { animation-name: via-blur; }
+
+/* Text morph: hide old raster, show new text at full resolution (avoids scaled-up ghost text) */
+::view-transition-group(.text-morph) { animation-duration: var(--duration-morph); animation-timing-function: var(--ease-io); }
+::view-transition-old(.text-morph) { display: none; }
+::view-transition-new(.text-morph) { animation: none; object-fit: none; object-position: left top; }
+
+/* List identity: items glide to new positions, newcomers fade/scale in */
+::view-transition-group(.card) { animation-duration: 420ms; animation-timing-function: var(--ease-io); }
+::view-transition-new(.card-in) { animation: 280ms var(--ease) 80ms both pop-in; }
+::view-transition-old(.card-out) { animation: 160ms ease-in fade reverse both; }
+
+/* Reduced motion: system preference or the on-page toggle (html.rm) */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(*), ::view-transition-new(*), ::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}
+:root.rm::view-transition-old(*), :root.rm::view-transition-new(*), :root.rm::view-transition-group(*) { animation-duration: 0s !important; animation-delay: 0s !important; }

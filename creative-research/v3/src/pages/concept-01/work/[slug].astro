@@ -1,0 +1,57 @@
+---
+import Layout from '../../../shared/Layout.astro';
+import Artwork from '../../../shared/Artwork.astro';
+import ProjectFilm from '../../../shared/ProjectFilm.astro';
+import { projects, type Project } from '../../../shared/catalog';
+import { archive01, detail01 } from '../../../shared/paths';
+import HouseNav from '../../../concepts/sculptural/HouseNav.astro';
+import Foot from '../../../concepts/sculptural/Foot.astro';
+import '../../../concepts/sculptural/sculptural.css';
+
+export function getStaticPaths() {
+  return projects.map((project, index) => ({
+    params: { slug: project.slug },
+    props: { project, next: projects[(index + 1) % projects.length] },
+  }));
+}
+
+interface Props { project: Project; next: Project; }
+const { project, next } = Astro.props;
+const isImage = project.lead === 'image';
+const artwork = isImage ? [project.cover, ...project.artwork] : project.artwork;
+---
+
+<Layout theme="paper" title={`${project.title} — Ninh Phan Quang Hiếu`} description={project.description}>
+  <HouseNav />
+  <main class:list={['detail wrap', `detail--${project.lead}`]} id="main-content">
+    <header class="detail__header">
+      <a class="text-link" href={archive01}><span aria-hidden="true">←</span> Work Archive</a>
+      <p class="eyebrow">{project.format}</p>
+      <h1 translate="no">{project.title}</h1>
+      <p class="detail__description">{project.description}</p>
+    </header>
+    {project.film && <ProjectFilm project={project} />}
+    <section class="detail__body" aria-labelledby="material-title">
+      <div class="detail__label">
+        <h2 id="material-title">{isImage ? 'The Artwork' : project.lead === 'mixed' ? 'From the Book' : 'Behind the Film'}</h2>
+        <p>{project.note}</p>
+      </div>
+      <div class="detail__artwork">
+        {artwork.map((image, index) => (
+          <figure>
+            <Artwork image={image} eager={isImage && index === 0} />
+            <figcaption>{image.caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </section>
+    <nav class="detail__next" aria-label="Next project">
+      <a href={detail01(next.slug)}>
+        <span class="eyebrow">Next Project</span>
+        <span class="detail__next-title" translate="no">{next.title}</span>
+        <span class="detail__next-arrow" aria-hidden="true">↗</span>
+      </a>
+    </nav>
+  </main>
+  <Foot />
+</Layout>

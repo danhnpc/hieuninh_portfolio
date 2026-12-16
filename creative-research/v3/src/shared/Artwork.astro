@@ -1,0 +1,10 @@
+---
+import type { Artwork } from './catalog';
+import { local } from './paths';
+
+interface Props { image: Artwork; eager?: boolean; decorative?: boolean; }
+const { image, eager = false, decorative = false } = Astro.props;
+---
+
+<img src={local(image.src)} width={image.width} height={image.height} alt={decorative ? '' : image.alt}
+  loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : 'auto'} decoding="async" />

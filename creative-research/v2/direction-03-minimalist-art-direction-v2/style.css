@@ -1,0 +1,115 @@
+﻿@import "fonts/fonts.css";
+:root{--paper:#f5f6f0;--ink:#132435;--blue:#194fce;--edge:6vw;scrollbar-color:var(--blue) var(--paper);font:400 16px "Be Vietnam Pro",sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}
+body,h1,h2,p{margin:0}
+::selection{background:#cbddff;color:#11233c}
+a,button{background:none;border:none;padding:0;cursor:pointer;color:inherit;font:inherit;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+:is(button,a):hover,[aria-pressed=true]{color:var(--blue);text-decoration:underline;text-underline-offset:6px}
+:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+[hidden]{display:none!important}
+.skip{position:absolute;z-index:4;left:1rem;top:-100px;background:white;padding:1rem}
+.skip:focus{top:0}
+#intro{height:100dvh;position:relative;isolation:isolate;background:#101315;color:white}
+#introFix,#introVideo,#introVeil{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#introFix{position:fixed;z-index:-1}
+#introVideo{object-fit:contain}
+#introVeil{background:#101315;opacity:0}
+.intro-bar{position:absolute;inset:0 0 auto;display:flex;align-items:center;padding:1rem var(--edge);gap:2rem;background:linear-gradient(#000c,transparent);font-size:.88rem;text-shadow:0 1px 4px black}
+.intro-bar span{margin-right:auto;font-size:1.3rem;letter-spacing:-.04em;font-weight:600}
+.intro-bar.lower{top:auto;bottom:0;justify-content:space-between;background:linear-gradient(transparent,#000d)}
+#intro button{color:white;text-shadow:inherit}
+#introPlay,#introHint,#filmStatus{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);white-space:nowrap}
+#introPlay{flex-direction:column;gap:12px}
+#introPlay span{display:grid;place-items:center;width:68px;height:68px;padding-left:4px;border-radius:50%;color:var(--blue);background:var(--paper);transition:scale .25s}
+#introPlay:hover span{scale:1.1}
+#introPlay small,#introHint{background:#101315df;padding:6px 12px}
+#introHint{top:80%}
+#filmStatus{white-space:normal;text-align:center}
+main{background:var(--paper);position:relative}
+header,footer div,.controls{display:flex;align-items:center;justify-content:space-between}
+main header{margin:0 var(--edge);height:90px;border-bottom:1px solid #13243542}
+.wordmark{font-size:2.1rem;letter-spacing:-.04em;font-weight:600}
+.wordmark span{color:var(--blue);font-size:.65em;align-self:flex-start}
+nav{display:flex;gap:4vw;font-size:.95rem}
+#portrait{display:grid;grid-template-columns:40% 1fr;align-items:center;gap:10%;width:min(78%,1150px);margin:auto;padding:clamp(60px,7vw,128px) 0}
+.photo{position:relative}
+.photo img{width:100%;aspect-ratio:4/5;object-fit:cover;display:block}
+.photo svg{position:absolute;width:139%;left:-19%;top:-9%;fill:none;stroke:var(--blue);stroke-width:3;stroke-linecap:round;pointer-events:none}
+h1,h2,strong{font:400 clamp(3rem,6.9vw,6rem)/.99 Georgia,serif;letter-spacing:-.04em}
+em{color:var(--blue)}
+.disciplines{display:flex;gap:clamp(12px,2vw,40px);margin:3vw 0 1rem;border-bottom:1px solid #13243542;font-size:clamp(.82rem,1.1vw,1rem)}
+.disciplines button{padding-bottom:8px}
+.disciplines [aria-pressed=true]{text-decoration:none;box-shadow:0 1px var(--blue)}
+#note{max-width:40ch;line-height:1.6;min-height:8rem}
+#note button{display:flex;color:var(--blue);font-weight:500;margin-top:6px}
+#work{padding:4vw var(--edge) 10vw}
+#work h2{font-size:clamp(2.8rem,5vw,5rem);margin-bottom:3vw}
+#projects{display:grid;grid-template-columns:54fr 36fr;gap:6vw}
+.project{display:block;width:100%;text-align:left;align-self:start}
+.project:first-child{grid-column:1/-1}
+.project:hover{text-decoration:none}
+.cover{display:block;overflow:hidden;background:#dae2e8}
+.cover img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;transition:transform .65s cubic-bezier(.16,1,.3,1)}
+.project:hover img{transform:scale(1.035)}
+.project:last-child img{aspect-ratio:2/3}
+.caption{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:1rem;gap:.4rem;font-size:.9rem}
+strong{font-size:clamp(2rem,3.25vw,4rem)}
+.caption b{grid-column:2;grid-row:1/3;font:2rem Georgia}
+footer{background:#dce7ff;padding:7vw var(--edge) 2vw}
+.mail{font-size:clamp(1rem,2.4vw,2rem);margin:1.5rem 0 6vw}
+footer div{border-top:1px solid #13243542;padding-top:1rem;font-size:.9rem}
+dialog{border:0;padding:0;background:#0d1622;color:white;max-width:none;width:100%;height:100dvh;max-height:none}
+body:has(dialog[open]){overflow:hidden}
+.viewer{height:100%;display:flex;flex-direction:column;padding:12px 4vw}
+.viewer header,.controls{min-height:60px}
+.viewer h2{font-size:clamp(1.6rem,3vw,2.25rem)}
+.viewer button:hover{color:#bdd6ff}
+#media{min-height:0;flex:1;display:grid;place-items:center;grid-template:100%/100%}
+#media :is(img,video){width:100%;height:100%;object-fit:contain}
+output{font-variant-numeric:tabular-nums}
+@media(max-aspect-ratio: 1/1){
+ #introPlay{top:calc(50% + 28.125vw + 65px)}
+ #introHint{top:15%}
+}
+@media(max-width:850px){
+ #portrait{width:86%;gap:7%}
+ #note{font-size:.94rem}
+}
+@media(max-width:700px){
+ .intro-bar{gap:1rem;justify-content:center;font-size:.8rem}
+ .intro-bar span{display:none}
+ #introPlay span{width:50px;height:50px}
+ main header{height:68px}
+ nav{font-size:.86rem}
+ #portrait{display:flex;flex-direction:column;gap:30px;padding:40px 0 56px}
+ .photo{width:min(65%,240px)}
+ .bio{width:100%;text-align:center}
+ h1{font-size:clamp(3rem,14vw,5rem)}
+ .disciplines{justify-content:space-between;margin-top:24px}
+ #note{margin:auto;min-height:7rem}
+ #note button{margin:6px auto 0}
+ #projects{display:block}
+ .project{margin:24px 0 52px}
+ .caption{margin-top:12px}
+ footer{padding-top:50px}
+ footer h2{font-size:2.8rem}
+}
+@media(prefers-reduced-motion:no-preference){
+ html:not(.rm) .shown .photo img{animation:print .75s both}
+ html:not(.rm) .shown h1{animation:print .65s .25s both}
+ html:not(.rm) .shown :is(.disciplines,#note){animation:print .6s .45s both}
+ html:not(.rm) .shown path{stroke-dasharray:1;animation:draw .9s .35s both}
+}
+@keyframes print{from{clip-path:inset(0 0 100%);opacity:0}to{clip-path:inset(-5%);opacity:1}}
+@keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.rm *{transition:none!important;animation:none!important}
+@media(min-width:701px) and (max-width:1100px){
+ .photo svg{width:126%;left:-15%;top:0}
+}
+@media(max-width:360px){
+ .disciplines{font-size:.75rem;gap:4px}
+}
+@media(max-aspect-ratio:1/1) and (max-height:700px){
+ #introPlay{top:calc(50% + 28.125vw + 39px);gap:4px}
+ #introPlay span{height:36px;width:36px}
+}

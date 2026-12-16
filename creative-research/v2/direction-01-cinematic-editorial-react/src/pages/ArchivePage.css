@@ -1,0 +1,26 @@
+.archive { padding-block: clamp(2.5rem, 5vw, 4.5rem) clamp(4rem, 8vw, 7rem); min-height: calc(100svh - var(--header-h)); }
+.archive__head { display: grid; gap: 0.8rem; margin-bottom: clamp(1.5rem, 3vw, 2.5rem); max-width: 56rem; }
+.archive__h { font-size: var(--t-1); }
+.archive__h .ser { color: var(--signal-deep); font-size: 1.04em; }
+.archive__p { max-width: 56ch; }
+
+.tools-row { display: flex; justify-content: space-between; align-items: end; gap: 1rem 2rem; flex-wrap: wrap; padding-block: 1rem; border-block: 1px solid var(--line-l); }
+.chips-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.fchip { min-height: 44px; padding: 0 1rem; border: 1px solid var(--txt-l); font: 500 0.8125rem/1 var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--txt-l); display: inline-flex; align-items: center; gap: 0.6rem; transition: background-color 0.18s var(--ease), color 0.18s var(--ease); }
+.fchip .mono { color: var(--mut-l); }
+.fchip:hover { background: var(--reel-2); }
+.fchip[aria-pressed='true'] { background: var(--txt-l); color: var(--paper); }
+.fchip[aria-pressed='true'] .mono { color: var(--reel); }
+.search { display: grid; gap: 0.3rem; }
+.search label { color: var(--mut-l); text-transform: uppercase; letter-spacing: 0.1em; }
+.search input { min-height: 44px; width: min(100%, 22rem); padding: 0 0.9rem; background: #fff; color: var(--txt-l); border: 1px solid var(--txt-l); border-radius: 0; font: 400 1rem/1 var(--f-sans); }
+.search input::placeholder { color: var(--mut-l); opacity: 1; }
+.search input:focus-visible { outline: 2px solid var(--signal-deep); outline-offset: 2px; }
+.archive__count { margin: 1rem 0 1.2rem; color: var(--mut-l); letter-spacing: 0.08em; text-transform: uppercase; }
+
+.agrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(0.8rem, 1.6vw, 1.5rem); }
+@media (max-width: 1000px) { .agrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .agrid { grid-template-columns: 1fr; } }
+
+.empty { display: grid; gap: 1rem; justify-items: start; padding: 3rem 0; }
+.empty__h { font-size: var(--t-2); }

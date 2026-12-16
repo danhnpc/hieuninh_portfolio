@@ -1,0 +1,65 @@
+---
+import Layout from '../../../shared/Layout.astro';
+import Artwork from '../../../shared/Artwork.astro';
+import ProjectFilm from '../../../shared/ProjectFilm.astro';
+import { projects, type Project } from '../../../shared/catalog';
+import { archive02, detail02 } from '../../../shared/paths';
+import WorkHeader from '../../../concepts/typographic/WorkHeader.astro';
+import '../../../concepts/typographic/editorial.css';
+
+export function getStaticPaths() {
+  return projects.map((project, index) => ({
+    params: { slug: project.slug },
+    props: { project, next: projects[(index + 1) % projects.length], index },
+  }));
+}
+
+interface Props { project: Project; next: Project; index: number; }
+const { project, next, index } = Astro.props;
+const imageLed = project.lead === 'image';
+const mixedMedia = project.lead === 'mixed';
+const images = imageLed ? [project.cover, ...project.artwork] : project.artwork;
+const label = imageLed ? 'The Artwork' : mixedMedia ? 'From the Book' : 'Behind the Film';
+---
+
+<Layout theme="paper" title={`${project.title} — Typographic Gravity`} description={project.description}>
+  <div class="tg-work">
+    <WorkHeader />
+    <main id="main-content" class:list={['tg-work-main', 'tg-detail', `tg-detail--${project.lead}`]}>
+      <header class="tg-work-title tg-work-title--detail">
+        <a class="tg-work-back" href={archive02}><span aria-hidden="true">← </span>Work Archive</a>
+        <p class="tg-work-label"><span aria-hidden="true">{String(index + 1).padStart(2, '0')} / </span>{project.format}</p>
+        <h1 translate="no">{project.title}</h1>
+        <p>{project.description}</p>
+      </header>
+      {project.film && !mixedMedia && <ProjectFilm project={project} />}
+      <section class="tg-detail-copy" aria-labelledby="tg-source-material">
+        <div class="tg-detail-aside">
+          <h2 id="tg-source-material">{label}</h2>
+          <p>{project.note}</p>
+        </div>
+        <div class="tg-detail-plates">
+          {images.map((art, imageIndex) => (
+            <figure>
+              <Artwork image={art} eager={imageLed && imageIndex === 0} />
+              <figcaption>{art.caption}</figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+      {project.film && mixedMedia && (
+        <section class="tg-detail-film" aria-labelledby="tg-film-title">
+          <h2 id="tg-film-title">The Film</h2>
+          <ProjectFilm project={project} />
+        </section>
+      )}
+      <nav class="tg-detail-next" aria-label="Next project">
+        <a href={detail02(next.slug)}>
+          <span class="tg-work-label">Next Project</span>
+          <strong translate="no">{next.title}</strong>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+</Layout>

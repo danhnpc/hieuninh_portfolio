@@ -1,0 +1,26 @@
+---
+import Layout from '../../../shared/Layout.astro';
+import { projects } from '../../../shared/catalog';
+import HouseNav from '../../../concepts/sculptural/HouseNav.astro';
+import WorkCard from '../../../concepts/sculptural/WorkCard.astro';
+import Foot from '../../../concepts/sculptural/Foot.astro';
+import '../../../concepts/sculptural/sculptural.css';
+---
+
+<Layout theme="paper" title="Work Archive — Ninh Phan Quang Hiếu" description="Three projects spanning lyric video, AI artwork, and an augmented-reality book.">
+  <HouseNav />
+  <main class="archive wrap" id="main-content">
+    <header class="work-heading work-heading--archive">
+      <div>
+        <p class="eyebrow">Film, Image &amp; AR</p>
+        <h1>Work <em>Archive</em></h1>
+      </div>
+      <p>3 Projects</p>
+    </header>
+    <section class="archive__grid" aria-labelledby="archive-projects">
+      <h2 class="sr-only" id="archive-projects">Projects</h2>
+      {projects.map((project) => <WorkCard project={project} archive />)}
+    </section>
+  </main>
+  <Foot />
+</Layout>

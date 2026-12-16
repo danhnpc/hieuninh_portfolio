@@ -1,0 +1,33 @@
+.intro-bg { position: fixed; inset: var(--header-h) 0 0 0; z-index: 0; background: var(--ink-0); pointer-events: none; }
+.intro-bg video { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.intro-bg__veil { position: absolute; inset: 0; background: var(--ink-0); opacity: 0; }
+
+.intro { position: relative; z-index: 2; height: 100svh; margin-top: calc(var(--header-h) * -1); }
+.intro__center { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 1rem; width: min(90vw, 28rem); text-align: center; }
+.intro__play { width: 96px; height: 96px; border-radius: 50%; border: 2px solid var(--txt-d); background: rgb(9 12 14 / 0.78); color: var(--txt-d); display: grid; place-items: center; transition: background-color 0.2s var(--ease), color 0.2s var(--ease), transform 0.2s var(--ease); }
+.intro__play:hover { background: var(--signal); border-color: var(--signal); color: var(--ink-0); transform: scale(1.04); }
+.intro__play-icon { width: 46%; height: 46%; }
+.intro__cap { background: var(--ink-0); padding: 0.45rem 0.8rem; color: var(--txt-d); letter-spacing: 0.1em; text-transform: uppercase; }
+.intro__scroll { background: var(--ink-0); padding: 0.45rem 0.8rem; color: var(--mut-d); letter-spacing: 0.1em; text-transform: uppercase; transition: opacity 0.4s var(--ease); }
+.intro__scroll[data-hidden='true'] { opacity: 0; }
+
+.intro__hint { position: absolute; left: 50%; bottom: 7.2rem; transform: translateX(-50%); display: grid; justify-items: center; gap: 0.7rem; min-width: 44px; min-height: 44px; padding: 0.7rem 1rem; background: var(--ink-0); color: var(--txt-d); opacity: 0; pointer-events: none; transition: opacity 0.5s var(--ease); letter-spacing: 0.1em; text-transform: uppercase; }
+.intro__hint[data-visible='true'] { opacity: 1; pointer-events: auto; }
+.intro__hint:hover { color: var(--signal); }
+.intro__hint-ring { width: 40px; height: 40px; border: 2px solid currentColor; border-radius: 50%; display: grid; place-items: center; }
+.intro__hint[data-visible='true'] .intro__hint-ring svg { animation: hint-bounce 1.6s var(--ease-io) infinite; }
+@keyframes hint-bounce { 0%, 100% { transform: translateY(-2px); } 50% { transform: translateY(3px); } }
+
+.intro__controls { position: absolute; left: var(--pad); right: var(--pad); bottom: 1.5rem; display: flex; justify-content: space-between; gap: 0.75rem; }
+.intro__btn { min-height: 44px; padding: 0 1.1rem; background: var(--ink-0); border: 1px solid var(--line-d); color: var(--txt-d); font: 500 var(--t-cap)/1 var(--f-mono); letter-spacing: 0.1em; text-transform: uppercase; transition: border-color 0.18s var(--ease), color 0.18s var(--ease); }
+.intro__btn:hover { border-color: var(--signal); color: var(--signal); }
+.intro__btn[aria-pressed='true'] { border-color: var(--txt-d); }
+
+@media (max-width: 600px) { .intro__hint { bottom: 5rem; } .intro__play { width: 84px; height: 84px; } }
+
+/* Portrait phones: the 16:9 video is letterboxed (object-fit: contain, per spec) so keep the play button on the
+   picture and move the captions below it, clear of the video content. */
+@media (max-aspect-ratio: 1/1) {
+  .intro__center { top: 50%; transform: translate(-50%, -42px); }
+  .intro__cap { margin-top: 74px; }
+}

@@ -1,0 +1,42 @@
+:root {
+  --dark: #171410;
+  --ivory: #f6ebdc;
+  --paper: #efe6d8;
+  --ink: #211a15;
+  --metal: #d9ac7c;
+  --muted: #c6b5a1;
+  --paper-muted: #614b3c;
+  --serif: 'Newsreader Variable', Georgia, serif;
+  --sans: 'Be Vietnam Pro', sans-serif;
+  --gutter: clamp(1.25rem, 6vw, 7rem);
+  color-scheme: dark;
+}
+
+html[data-theme='paper'] { color-scheme: light; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; font: 400 1rem/1.6 var(--sans); color: var(--ivory); background: var(--dark); }
+html[data-theme='paper'] body { color: var(--ink); background: var(--paper); }
+img, video { display: block; max-width: 100%; height: auto; }
+button, a { touch-action: manipulation; -webkit-tap-highlight-color: #d9ac7c55; }
+button { font: inherit; color: inherit; }
+a { color: inherit; text-underline-offset: 0.24em; }
+button:focus-visible, a:focus-visible, video:focus-visible, summary:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 400; line-height: 0.99; text-wrap: balance; }
+p { overflow-wrap: break-word; }
+:where(h1, h2, h3)[id] { scroll-margin-top: 2rem; }
+
+.skip-link { position: fixed; top: 0.6rem; left: 0.6rem; z-index: 12; transform: translateY(-150%); padding: .6rem 1rem; color: var(--ink); background: var(--paper); }
+.skip-link:focus { transform: translateY(0); }
+.wrap { width: min(100%, 105rem); margin-inline: auto; padding-inline: var(--gutter); }
+.eyebrow { font-size: .72rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; }
+.text-link { display: inline-flex; align-items: center; gap: .6rem; min-height: 44px; font-size: .82rem; font-weight: 600; text-decoration-thickness: 1px; }
+.text-link:hover { text-decoration-thickness: 2px; }
+.arrow { display: inline-block; font-size: 1.3em; line-height: 1; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .text-link .arrow { transition: transform 180ms ease; }
+  .text-link:hover .arrow, .text-link:focus-visible .arrow { transform: translateX(.2em); }
+}

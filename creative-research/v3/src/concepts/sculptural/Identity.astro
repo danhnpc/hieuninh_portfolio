@@ -1,0 +1,52 @@
+---
+import { identityPoints, portrait } from '../../shared/catalog';
+import { detail01, local } from '../../shared/paths';
+import HouseNav from './HouseNav.astro';
+---
+
+<section class="identity" id="identity" aria-labelledby="owner-name" tabindex="-1" data-identity>
+  <div class="identity-stage" data-identity-stage>
+    <HouseNav home />
+    <div class="identity-stage__room" aria-hidden="true"></div>
+    <div class="wrap identity-stage__body">
+      <div class="identity-title" data-identity-name>
+        <p class="eyebrow">Creative Portfolio</p>
+        <h1 id="owner-name" translate="no"><span>Ninh Phan</span><em>Quang Hiếu</em></h1>
+        <p class="identity-title__role">Video Editor &amp; Motion Designer</p>
+      </div>
+
+      <div class="identity-art" data-sculpture>
+        <figure class="portrait">
+          <img src={local(portrait.src)} width={portrait.width} height={portrait.height}
+            alt={portrait.alt} fetchpriority="high" />
+        </figure>
+        <div class="sculpture-canvas" data-sculpture-canvas aria-hidden="true"></div>
+      </div>
+
+      <aside class="identity-points" aria-labelledby="identity-points-title" data-hotspots>
+        <h2 class="eyebrow" id="identity-points-title">Fields of Work</h2>
+        <div class="identity-points__list">
+          {identityPoints.map((point) => (
+            <div class="identity-point" data-point={point.id}>
+              <button id={`marker-${point.id}`} data-marker aria-expanded="false" aria-controls={`point-${point.id}`} type="button" hidden>
+                <span class="identity-point__dot" aria-hidden="true"></span>
+                <span class="identity-point__label">{point.label}</span>
+                <span class="identity-point__sign" aria-hidden="true"></span>
+              </button>
+              <div class="identity-point__panel" id={`point-${point.id}`} data-panel>
+                <h3 class="identity-point__fallback">{point.label}</h3>
+                <p>{point.description}</p>
+                <a class="text-link" href={detail01(point.project.slug)}>{point.project.title} <span class="arrow" aria-hidden="true">↗</span></a>
+                <button class="identity-point__close" type="button" data-close aria-label={`Close ${point.label} note`} hidden>×</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </aside>
+    </div>
+    <div class="wrap identity-stage__foot">
+      <p class="identity-stage__scroll" data-scroll-hint><i aria-hidden="true"></i> Scroll to Reveal</p>
+      <a class="text-link" href="#selected-work">Selected Work <span aria-hidden="true">↓</span></a>
+    </div>
+  </div>
+</section>

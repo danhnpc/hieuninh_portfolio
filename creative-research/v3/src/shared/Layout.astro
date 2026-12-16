@@ -1,0 +1,33 @@
+---
+import '@fontsource-variable/newsreader';
+import '@fontsource-variable/newsreader/wght-italic.css';
+import '@fontsource/be-vietnam-pro/400.css';
+import '@fontsource/be-vietnam-pro/600.css';
+import headlineFont from '@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2?url';
+import { local } from './paths';
+import './base.css';
+
+interface Props {
+  title: string;
+  description: string;
+  theme?: 'dark' | 'paper';
+}
+const { title, description, theme = 'dark' } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-theme={theme}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content={theme === 'paper' ? '#efe6d8' : '#171410'} />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/png" href={local('media/identity/favicon.png')} />
+    <link rel="preload" href={headlineFont} as="font" type="font/woff2" crossorigin="anonymous" />
+    <title>{title}</title>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to Content</a>
+    <slot />
+  </body>
+</html>

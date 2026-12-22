@@ -1,0 +1,922 @@
+// V6 · Enchanted Forest. Layout is in CSS pixels, with positive Z towards the viewer.
+(() => {
+  'use strict';
+  const T = window.ForestLib;
+  if (!T) return;
+  const { gsap, ScrollTrigger, Vector3: V } = T;
+  gsap.registerPlugin(ScrollTrigger);
+  const root = document.documentElement;
+  const $ = (selector) => document.querySelector(selector);
+  const canvas = $('#forest');
+  const plate = $('.woodland img');
+  const moss = $('.moss');
+  const dialog = $('#project');
+  const cards = [...document.querySelectorAll('.feature')];
+  const compact = matchMedia('(max-width: 740px), (max-aspect-ratio: 4/5)');
+  const tau = Math.PI * 2;
+  let seed = 400;
+  const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
+  const mix = (a, b, t) => a + (b - a) * t;
+  const clamp = (n) => Math.max(0, Math.min(1, n));
+  const smooth = (n) => clamp(n) ** 2 * (3 - 2 * clamp(n));
+  const pose = { stage: 0, rise: 0, depth: 0 };
+  const intro = { light: 0, growth: 0 };
+  const pointer = { x: 0, y: 0, power: 0, pull: 0, wave: 0, burst: 0 };
+  const uniforms = {
+    time: { value: 0 },
+    stage: { value: 0 },
+    light: { value: 0 },
+    wave: { value: 0 },
+    screenSize: { value: [1, 1] },
+    sun: { value: [0.7, 0.2] },
+    seedPos: { value: [0.7, 0.5] },
+    dpr: { value: 1 },
+  };
+  function surface(vertexShader, fragmentShader, options = {}) {
+    return new T.ShaderMaterial({
+      uniforms,
+      vertexShader,
+      fragmentShader,
+      side: T.DoubleSide,
+      ...options,
+    });
+  }
+  // Perspective-scattered shafts, soft haze and a local pool of light over the seed.
+  function sunbeams() {
+    const rays = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      surface(
+        `
+      varying vec2 v;
+      void main(){ v=vec2(uv.x,1.-uv.y); gl_Position=vec4(position.xy,0.,1.); }
+    `,
+        `
+      varying vec2 v;
+      uniform float time, stage, light, wave;
+      uniform vec2 sun, screenSize, seedPos;
+      void main(){
+        vec2 aspect=vec2(screenSize.x/screenSize.y,1.);
+        vec2 d=(v-sun)*aspect;
+        float a=atan(d.x,d.y)+.48;
+        float flutter=.045*sin(time*.19+stage);
+        float breaks=.5+.5*sin(23.*a+flutter*9.+1.6*sin(a*6.-time*.16));
+        float dust=.55+.45*sin(63.*a+sin(27.*a+time*.18)*1.3+time*.09);
+        float rays=pow(breaks,2.)*.38+pow(dust,5.)*.22+.21;
+        float beam=exp(-a*a*2.5)*exp(-length(d)*1.6)*smoothstep(-.09,.16,d.y);
+        float mist=.5+.5*sin(v.y*17.+sin(v.x*10.+time*.08)+time*.12);
+        float glow=exp(-length(d)*5.8);
+        float seed=exp(-length((v-seedPos)*aspect)*10.)*smoothstep(3.42,4.,stage);
+        vec3 gold=vec3(1.,.79,.40);
+        vec3 tint=gold*(glow*.44+beam*rays*.49+seed*.51)
+          +vec3(.38,.52,.30)*(.038+.045*mist)*sin(v.y*3.14);
+        tint=(tint+wave*beam*.12)*light;
+        gl_FragColor=vec4(tint,tint.r);
+      }`,
+        {
+          transparent: true,
+          premultipliedAlpha: true,
+          depthWrite: false,
+          depthTest: false,
+          blending: T.AdditiveBlending,
+        },
+      ),
+    );
+    rays.frustumCulled = false;
+    rays.renderOrder = -3;
+    return rays;
+  }
+
+  // A tapered tube per limb. Rings share vertices, forks share their parent's spine.
+  const sides = 6,
+    steps = 18;
+  function limbGeometry() {
+    const geo = new T.BufferGeometry();
+    const indices = [],
+      uv = [];
+    for (let j = 0; j <= steps; j++)
+      for (let i = 0; i < sides; i++) {
+        uv.push(i / sides, j / steps);
+        if (j === steps) continue;
+        const a = j * sides + i,
+          b = j * sides + ((i + 1) % sides);
+        indices.push(a, b, a + sides, b, b + sides, a + sides);
+      }
+    geo.setIndex(indices);
+    geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2));
+    geo.setAttribute(
+      'position',
+      new T.BufferAttribute(new Float32Array((steps + 1) * sides * 3), 3).setUsage(T.DynamicDrawUsage),
+    );
+    return geo;
+  }
+  const bark = surface(
+    `
+    varying vec2 tex;
+    varying vec2 loc;
+    void main(){
+      tex=uv;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      loc=gl_Position.xy/gl_Position.w;
+    }`,
+    `
+    varying vec2 tex;
+    varying vec2 loc;
+    uniform float time,wave;
+    void main(){
+      float ridge=sin(tex.x*86.+2.*sin(tex.y*9.)+sin(tex.y*46.));
+      float lit=pow(max(0.,sin(tex.x*6.283+2.5)),3.);
+      float moss=smoothstep(.3,1.,sin(tex.y*12.+ridge*.4+tex.x*4.));
+      vec3 c=mix(vec3(.072,.072,.04),vec3(.135,.226,.104),moss*.76);
+      float ripple=wave*exp(-pow(abs(length(loc)-1.7*(1.-wave))*5.,2.));
+      gl_FragColor=vec4(c*(.8+.26*ridge)+vec3(.86,.59,.25)*(lit*(.32+ridge*.09)+ripple),1.);
+    }`,
+  );
+  function writeLimb(limb, radius, growth) {
+    const attr = limb.mesh.geometry.attributes.position;
+    const spine = limb.spine;
+    limb.mesh.visible = radius > 0.12 && growth > 0.01;
+    if (!limb.mesh.visible) return;
+    for (let j = 0; j <= steps; j++) {
+      const center = spine[j],
+        a = spine[Math.max(j - 1, 0)],
+        b = spine[Math.min(j + 1, steps)];
+      const angle = Math.atan2(b.y - a.y, b.x - a.x) + Math.PI * 0.5;
+      const r = radius * (1 - (0.95 * j) / steps) * clamp((growth - j / steps) * 9);
+      for (let k = 0; k < sides; k++) {
+        const q = (tau * k) / sides,
+          f = r * Math.cos(q);
+        attr.setXYZ(
+          j * sides + k,
+          center.x + f * Math.cos(angle),
+          center.y + f * Math.sin(angle),
+          center.z + r * Math.sin(q),
+        );
+      }
+    }
+    attr.needsUpdate = true;
+  }
+  // A folded blade with a raised midrib and translucent, vein-textured edges.
+  function leafGeometry() {
+    const geo = new T.BufferGeometry(),
+      pos = [],
+      uv = [],
+      idx = [];
+    for (let i = 0; i <= 10; i++) {
+      const u = i / 10,
+        curve = Math.sin(Math.PI * u);
+      for (let j = -1; j <= 1; j++) {
+        pos.push(
+          u,
+          j * 0.255 * curve ** 0.86 + 0.046 * curve,
+          0.14 * u * u + 0.065 * curve * (1 - Math.abs(j)),
+        );
+        uv.push(u, j);
+        const a = i * 3 + j + 1;
+        if (i < 10 && j < 1) idx.push(a, a + 1, a + 3, a + 1, a + 4, a + 3);
+      }
+    }
+    geo.setIndex(idx);
+    geo.setAttribute('position', new T.BufferAttribute(new Float32Array(pos), 3));
+    geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2));
+    geo.computeVertexNormals();
+    return geo;
+  }
+  function foliage(count) {
+    const mesh = new T.InstancedMesh(
+      leafGeometry(),
+      surface(
+        `
+      varying vec2 v;
+      varying vec3 tint;
+      varying float facing;
+      varying vec2 screen;
+      void main(){
+        vec4 p=instanceMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*modelViewMatrix*p;
+        screen=gl_Position.xy/gl_Position.w;
+        v=uv;
+        tint=instanceColor;
+        vec3 n=normalize(mat3(instanceMatrix)*normal);
+        facing=abs(dot(n,normalize(vec3(.64,-.73,.43))));
+      }`,
+        `
+      varying vec2 v,screen;
+      varying vec3 tint;
+      varying float facing;
+      uniform float time,wave;
+      void main(){
+        float edge=abs(v.y);
+        float vein=1.-smoothstep(0.,.045,edge);
+        vein+=pow(max(0.,cos((v.x-edge*.21)*48.)),12.)*.27;
+        float spec=pow(facing,7.);
+        float flash=wave*exp(-pow(abs(length(screen)-(1.-wave)*1.6)*4.,2.));
+        vec3 c=tint*(.43+.58*facing+.22*sin(v.x*3.14))+
+          vec3(1.,.84,.43)*(.23*spec+.095*vein+.16*pow(edge,7.)+flash*.65);
+        gl_FragColor=vec4(c,1.);
+      }`,
+      ),
+      count,
+    );
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    const palette = [0x234a35, 0x384f29, 0x506631, 0x78946b, 0xad8c3e, 0x24391c, 0x15281b];
+    for (let i = 0; i < count; i++)
+      mesh.setColorAt(i, new T.Color().setHex(palette[i % palette.length]).convertLinearToSRGB());
+    return mesh;
+  }
+  function pollen(count) {
+    const geo = new T.BufferGeometry();
+    geo.setAttribute(
+      'position',
+      new T.BufferAttribute(new Float32Array(count * 3), 3).setUsage(T.DynamicDrawUsage),
+    );
+    geo.setAttribute('noise', new T.BufferAttribute(Float32Array.from({ length: count }, rand), 1));
+    const cloud = new T.Points(
+      geo,
+      surface(
+        `
+      attribute float noise;
+      uniform float time,dpr,light,stage;
+      varying float lum;
+      varying vec3 shade;
+      void main(){
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        float pulse=.78+.22*sin(time*(.6+noise)+noise*71.);
+        float bright=pow(noise,6.);
+        gl_PointSize=dpr*(3.4+bright*15.)*pulse*clamp(1.+position.z*.001,.55,1.55);
+        lum=light*pulse*(.52+bright*.51);
+        shade=mod(float(gl_VertexID),7.)<1.?vec3(.68,.85,.39):mix(vec3(1.,.61,.18),vec3(1.,.94,.78),noise*.78);
+      }`,
+        `
+      varying float lum;
+      varying vec3 shade;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        float d=dot(p,p);
+        gl_FragColor=vec4(shade,lum*(exp(-d*31.)+.28*exp(-d*4.5)));
+      }`,
+        { transparent: true, depthWrite: false, blending: T.AdditiveBlending },
+      ),
+    );
+    cloud.frustumCulled = false;
+    cloud.renderOrder = 2;
+    return cloud;
+  }
+
+  function createForest(context) {
+    const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+    const scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(43, 1, 1, 12000);
+    const woods = new T.Group();
+    woods.scale.y = -1;
+    scene.add(woods, sunbeams());
+    const path = gsap.timeline({ paused: true });
+    let w, h, unit, mobile, count, leafCount, travel, seedX, seedY, scale, ratio;
+    let routes, tracks, targets;
+    const motes = pollen(1900),
+      leaves = foliage(450),
+      transform = new T.Object3D();
+    woods.add(motes, leaves);
+    // A soft, broken filament follows the same path as the moving pollen.
+    const trailGeo = new T.BufferGeometry();
+    const indices = [],
+      coords = [];
+    for (let j = 0; j <= 180; j++) {
+      const k = 2 * j;
+      coords.push(j / 180, -1, j / 180, 1);
+      if (j < 180) indices.push(k, k + 1, k + 2, k + 1, k + 2, k + 3);
+    }
+    trailGeo.setIndex(indices);
+    trailGeo.setAttribute('uv', new T.BufferAttribute(new Float32Array(coords), 2));
+    const ribbon = new T.BufferAttribute(new Float32Array(362 * 3), 3).setUsage(T.DynamicDrawUsage);
+    trailGeo.setAttribute('position', ribbon);
+    const trail = new T.Mesh(
+      trailGeo,
+      surface(
+        `
+      varying vec2 v;
+      void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+    `,
+        `
+      uniform float time,stage,light;
+      varying vec2 v;
+      void main(){
+        float arc=6.283*v.x;
+        float head=pow(.5+.5*cos(3.*arc-time*.8),6.);
+        float streak=.21*exp(-v.y*v.y*5.)+.63*exp(-v.y*v.y*170.);
+        float fade=smoothstep(0.,.024,v.x)*smoothstep(0.,.024,1.-v.x);
+        float energy=(.12+.85*head)*light*fade*smoothstep(.0,.8,abs(stage-2.));
+        gl_FragColor=vec4(1.,.76,.34,streak*energy);
+      }`,
+        { transparent: true, depthWrite: false, blending: T.AdditiveBlending },
+      ),
+    );
+    trail.frustumCulled = false;
+    trail.renderOrder = 1;
+    woods.add(trail);
+    const samples = Array.from({ length: 1900 }, () => ({
+      u: rand(),
+      v: rand(),
+      z: rand(),
+      q: rand(),
+      r: rand(),
+    }));
+    const limbs = [];
+    function addLimb(parent, attach, side, level) {
+      const mesh = new T.Mesh(limbGeometry(), bark);
+      mesh.frustumCulled = false;
+      const limb = {
+        parent,
+        attach,
+        side,
+        level,
+        mesh,
+        bend: rand(),
+        spine: Array.from({ length: steps + 1 }, () => new V()),
+      };
+      woods.add(mesh);
+      limbs.push(limb);
+      return limb;
+    }
+    for (const sign of [-1, 1]) {
+      const trunk = addLimb(null, 0, sign, 0);
+      for (let j = 0; j < 7; j++) {
+        const fork = addLimb(trunk, 4 + j * 2, (j % 2 ? 1 : -1) * sign, 1);
+        for (let k = 0; k < 2; k++) addLimb(fork, 8 + k * 5, (k ? 1 : -1) * sign, 2);
+      }
+    }
+    const stem = addLimb(null, 0, 0, 3);
+    const rockMaterial = surface(
+      `
+      varying vec3 n,p;
+      void main(){
+        p=position;
+        n=normal;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+      `
+      varying vec3 n,p;
+      void main(){
+        float grain=fract(sin(dot(floor(p*79.),vec3(32.,45.,19.)))*6341.);
+        float m=smoothstep(-.27,.42,-p.y+.25*sin(p.x*9.)+grain*.32);
+        vec3 base=mix(vec3(.12,.115,.085),vec3(.32,.43,.15),m);
+        float facing=max(0.,dot(n,vec3(.45,-.67,.48)));
+        gl_FragColor=vec4(base*(.27+.78*facing)*(.74+.48*grain),1.);
+      }`,
+    );
+    const rocks = Array.from({ length: 12 }, (_, i) => {
+      const rock = new T.Mesh(new T.IcosahedronGeometry(1, 1), rockMaterial);
+      rock.rotation.z = (rand() - 0.5) * 0.6;
+      woods.add(rock);
+      // Two irregular clusters leave the central patch of moss clear.
+      return { rock, dx: (i % 2 ? 1 : -1) * (0.46 + rand() * 0.68), size: 0.22 + rand() ** 2 * 1.2 };
+    });
+
+    const curve = (points) => new T.CatmullRomCurve3(points.map((p) => new V(...p))).getPoints(steps);
+    function layout() {
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      if (!w || !h) return;
+      mobile = compact.matches;
+      unit = Math.min(w, h);
+      count = mobile ? 820 : 1900;
+      leafCount = mobile ? 210 : 450;
+      ratio = Math.min(devicePixelRatio, mobile ? 1.4 : 1.6, 2000 / w);
+      renderer.setPixelRatio(ratio);
+      renderer.setSize(w, h, false);
+      uniforms.dpr.value = ratio;
+      uniforms.screenSize.value = [w, h];
+      camera.aspect = w / h;
+      camera.position.z = h / (2 * Math.tan((43 * Math.PI) / 360));
+      camera.updateProjectionMatrix();
+      woods.position.set(-w / 2, h / 2, 0);
+      leaves.count = leafCount;
+      motes.geometry.setDrawRange(0, count);
+      const rect = (s) => $(s).getBoundingClientRect();
+      const work = rect('#works'),
+        archive = rect('#archive'),
+        about = rect('#about');
+      const photo = rect('#about img'),
+        grid = rect('.features');
+      const card = cards[0],
+        cw = card.offsetWidth,
+        ch = card.offsetHeight;
+      const gap = parseFloat(getComputedStyle($('.features')).gap);
+      const y = grid.top - work.top;
+      const heroH = rect('#home').height;
+      const C = w * 0.5,
+        H = heroH * (mobile ? 0.37 : 0.46);
+      const X = mobile ? w * 0.8 : archive.left + archive.width * 0.17;
+      const Y = mobile ? 105 : Math.max(321, h * 0.6);
+      const A = photo.left + photo.width * 0.5,
+        B = photo.top - about.top + photo.height * 0.5;
+      const U = unit;
+      seedX = mobile ? C : about.left + about.width * 0.76;
+      seedY = h * (mobile ? 0.3 : 0.56);
+      scale = mobile ? Math.min(w * 0.31, h * 0.155) : Math.min(about.width * 0.18, h * 0.235);
+      moss.style.width = scale * 5.45 + 'px';
+      moss.style.left = seedX - scale * 2.725 + 'px';
+      moss.style.top = seedY - scale * 0.62 + 'px';
+      uniforms.seedPos.value = [seedX / w, (seedY - scale * 0.53) / h];
+      travel = mobile ? Math.max(0, y + 2 * ch + gap - h + 54) : 0;
+      const radius = Math.min(0.45 * w, heroH * 0.46);
+      // Each stage supplies a left and right backbone. Child branches are regrown
+      // from their joint coordinates, so the entire tree remains connected.
+      routes = [-1, 1].map((sign) => {
+        const edge = sign === 1 ? w : 0,
+          outer = edge + sign * 0.13 * U;
+        const sideY = mobile && sign > 0 ? y + ch + gap : y;
+        const sideX = mobile ? edge : sign < 0 ? grid.left : grid.right;
+        const ax = mobile ? edge : A + sign * photo.width * 0.73;
+        return [
+          curve([
+            [outer, H + radius * 0.83, -85],
+            [edge - sign * U * 0.065, H - 0.08 * radius, -54],
+            [C + sign * radius * 0.84, H - radius * 0.73, -39],
+            [C + sign * radius * 0.4, H - radius * 0.93, 4],
+            [C + sign * radius * 0.11, H - radius * 1.02, 60],
+          ]),
+          curve([
+            [outer, sideY + ch * 1.3, -74],
+            [sideX + sign * 28, sideY + ch * 0.82, -45],
+            [sideX + sign * 46, sideY + ch * 0.25, 4],
+            [sideX - sign * cw * 0.3, sideY - 22, 22],
+            [sideX - sign * cw * 0.87, sideY - 10, 12],
+          ]),
+          mobile
+            ? curve([
+                [outer, Y + 315, -48],
+                [edge, Y + 176, -15],
+                [X + sign * 61, Y + 36, 0],
+                [X + sign * 45, Y - 30, 10],
+                [X + sign * 8, Y - 63, 12],
+              ])
+            : curve([
+                [X - sign * U * 0.11, h * 1.19, -105],
+                [X + sign * U * 0.035, h * 0.85, -80],
+                [X + sign * U * 0.12, Y + U * 0.1, -12],
+                [X + sign * U * 0.225, Y - U * 0.1, 24],
+                [X + sign * U * 0.27, Y - U * 0.32, 48],
+              ]),
+          curve([
+            [ax + sign * U * 0.29, B + U * 0.48, -88],
+            [ax, B + U * 0.12, -55],
+            [A + sign * photo.width * 0.6, B - photo.height * 0.38, 8],
+            [A + sign * photo.width * 0.3, B - photo.height * 0.58, 12],
+            [A + sign * photo.width * 0.18, B - photo.height * 0.66, 23],
+          ]),
+          curve([
+            [seedX + sign * scale * 1.92, seedY + scale * 0.68, -120],
+            [seedX + sign * scale * 1.4, seedY + scale * 0.48, -84],
+            [seedX + sign * scale * 1.14, seedY + scale * 0.39, -25],
+            [seedX + sign * scale * 0.7, seedY + scale * 0.16, 0],
+            [seedX, seedY, 12],
+          ]),
+        ];
+      });
+      // Cache the curved flight paths at layout time. Each individual leaf keeps
+      // its position along the same path when the scroll direction changes.
+      tracks = Array.from({ length: 5 }, () => []);
+      for (let j = 0; j <= 360; j++) {
+        const u = j / 360,
+          a = tau * u,
+          sin = Math.sin(a),
+          cos = Math.cos(a);
+        tracks[0].push(new V(C + cos * radius * 0.89, H + (sin * 0.83 + cos * 0.14) * radius, 90 * sin));
+        tracks[1].push(
+          mobile
+            ? new V(C + cos * w * 0.46, y + ch + gap / 2 + Math.sin(2 * a) * ch * 1.07, 105 * sin)
+            : new V(C + sin * grid.width * 0.54, y + ch * (0.5 + 0.62 * Math.sin(2 * a)), 115 * cos),
+        );
+        tracks[2].push(
+          new V(
+            X + U * (mobile ? 0.16 : 0.2) * Math.sin(2 * a),
+            Y + U * (mobile ? 0.095 : 0.22) * sin,
+            105 * cos,
+          ),
+        );
+        tracks[3].push(
+          new V(A + cos * photo.width * 0.64, B + photo.height * (sin * 0.44 + cos * 0.17), 85 * sin),
+        );
+        tracks[4].push(
+          new V(
+            seedX + scale * cos * (1 + 0.11 * Math.sin(3 * a)),
+            seedY + scale * (0.8 * sin - 0.45 + 0.17 * cos),
+            105 * sin,
+          ),
+        );
+      }
+      targets = [
+        [0.74, 0.06],
+        [0.54, 0.08],
+        [0.45, 0.06],
+        [0.41, 0.02],
+        [seedX / w + 0.075, 0.04],
+      ];
+      path.clear();
+      Object.assign(pose, { stage: 0, rise: 0, depth: 0 });
+      let last = 0;
+      function frame(at, stage, depth, rise = travel) {
+        const duration = Math.max(0.01, at - last);
+        path.to(pose, { stage, depth, rise, duration, ease: 'sine.inOut' }, last);
+        last += duration;
+      }
+      frame(scrollY + work.top, 1, 1, 0);
+      if (travel) frame(scrollY + work.top + travel, 1, 1.3);
+      frame(scrollY + archive.top, 2, 2);
+      if (scrollY + about.top - h * 0.78 > last) frame(scrollY + about.top - h * 0.78, 2, 2.65);
+      frame(scrollY + about.top, 3, 3.1);
+      const end = document.documentElement.scrollHeight - h;
+      frame(end, 4, 4);
+      path.invalidate().progress(clamp(scrollY / end));
+    }
+
+    let step, blend, warmth, archiveWeight, px, py;
+    function morph(to, from, next) {
+      to.lerpVectors(from, next, blend);
+      to.y -= pose.rise * Math.max(0, 1 - Math.abs(pose.stage - 1));
+      return to;
+    }
+    const tmp = new V();
+    function fly(out, u) {
+      const index = (u % 1) * 360,
+        j = Math.floor(index);
+      morph(out, tracks[step][j], tracks[step + 1][j]);
+      morph(tmp, tracks[step][j + 1], tracks[step + 1][j + 1]);
+      out.lerp(tmp, index - j);
+    }
+    function grow(t) {
+      const U = unit;
+      const size = mix(mobile ? 6 : 11, mobile ? 4 : 16, archiveWeight);
+      const growth = intro.growth;
+      const release = 1 - 0.74 * smooth(1 - Math.abs(pose.stage - 3));
+      for (const limb of limbs) {
+        if (limb === stem) continue;
+        const { side, level, parent, bend, attach, spine } = limb;
+        const s = routes[side > 0 ? 1 : 0];
+        const length =
+          U * (level === 1 ? 0.145 : 0.073) * (0.67 + 0.65 * bend) * release * (1 - 0.76 * warmth);
+        const extent =
+          clamp(growth * 1.6 - level * 0.28) *
+          (0.93 + 0.07 * archiveWeight) *
+          (parent ? clamp((parent.growth - attach / steps) * 14) : 1);
+        const base = parent?.spine[attach];
+        const angle = side * (0.49 + bend * 1.07) + 0.15 * Math.sin(t * 0.41 + bend * 8);
+        for (let j = 0; j <= steps; j++) {
+          const v = spine[j],
+            q = j / steps;
+          if (!parent) {
+            morph(v, s[step][j], s[step + 1][j]);
+            v.x += px * 14 + q * 5 * Math.sin(t * 0.27 + j * 0.37);
+            v.y += py * 11 + q * 5 * Math.cos(t * 0.38 + side);
+          } else {
+            const dist = length * q * extent;
+            v.set(
+              base.x + dist * (Math.sin(angle) + 0.11 * Math.sin(q * 6 + bend * 7)),
+              base.y - dist * (Math.cos(angle) + 0.14 * Math.sin(q * 5 + side)),
+              base.z + dist * (bend - 0.46),
+            );
+          }
+        }
+        limb.growth = extent;
+        writeLimb(limb, size * [1, 0.33, 0.102][level] * release * (1 - warmth), extent);
+      }
+      for (const { rock, dx, size } of rocks) {
+        rock.visible = warmth > 0.01;
+        rock.scale
+          .set(scale * 0.105 * size, scale * 0.05 * size, scale * 0.14 * size)
+          .multiplyScalar(warmth);
+        rock.position.set(
+          seedX + dx * scale * 1.29 + px * 11,
+          seedY + scale * (0.32 + 0.15 * Math.sin(dx * 23) + size * 0.06) + (1 - warmth) * scale,
+          dx * 44,
+        );
+      }
+      for (let j = 0; j <= steps; j++) {
+        const u = j / steps;
+        stem.spine[j].set(
+          seedX + scale * (0.08 * Math.sin(u * 5) + 0.037 * Math.sin(t * 0.86) * u) + px * 11,
+          seedY + scale * (0.14 - u * 0.82 * warmth),
+          40,
+        );
+      }
+      writeLimb(stem, scale * 0.031 * warmth, 1);
+    }
+    const pos = new V(),
+      tangent = new V();
+    function attract(v, k) {
+      const dx = pointer.x - v.x,
+        dy = pointer.y - v.y;
+      const dist = (dx * dx + dy * dy) / (unit * unit * 0.047);
+      if (dist < 6) {
+        const force = Math.exp(-dist) * pointer.power * (pointer.pull * 0.61 - 0.11) * k;
+        v.x += dx * force;
+        v.y += dy * force;
+      }
+    }
+    function wind(t) {
+      const limit = leafCount - 3;
+      const attached = Math.floor(limit * 0.77);
+      const drift = 1 - Math.abs(pose.stage - 3);
+      const release = smooth(drift) * 0.91;
+      for (let i = 0; i < leafCount; i++) {
+        const { u, v, z, q, r } = samples[i];
+        const spin = t * (0.25 + 0.43 * v) + q * tau;
+        let len = (mobile ? 22 : 34) * (0.36 + v ** 2 * 1.23);
+        let angle = Math.sin(spin) * 1.1 + q * 6;
+        if (i >= limit) {
+          const k = i - limit,
+            n = k === 0 ? 12 : k === 1 ? 15 : 18;
+          pos.copy(stem.spine[n]);
+          angle = [-2.63, -0.61, -1.83][k] + 0.07 * Math.cos(t * 1.24 + k);
+          len = scale * (k === 2 ? 0.29 : 0.53) * smooth((warmth - 0.15 * k) * 1.3);
+        } else if (i < attached) {
+          const limb = limbs[i % (limbs.length - 1)];
+          const j = Math.floor(6 + r * 12);
+          pos.copy(limb.spine[j]);
+          pos.z += 3;
+          angle = limb.side < 0 ? Math.PI + 0.89 * q : -1.4 * q;
+          angle += Math.sin(spin) * 0.3;
+          len *= smooth((limb.growth - j / steps + 0.12) * 7);
+          if (release > 0) {
+            const start = transform.position.copy(pos);
+            fly(pos, u + t * (0.009 + z * 0.012));
+            pos.lerp(start, 1 - release * (0.44 + 0.56 * r));
+            angle += release * Math.sin(spin * 0.36) * 1.7;
+            len *= 1 - release * 0.44;
+          }
+          if (warmth > 0) len *= 1 - warmth * 0.64;
+        } else {
+          fly(pos, u + t * (0.011 + z * 0.014));
+          pos.x += (q - 0.5) * unit * 0.22;
+          pos.y += (r - 0.5) * unit * 0.23 + Math.sin(spin) * 12;
+          pos.z += (v - 0.52) * unit * 0.39;
+          pos.x += px * (22 + pos.z * 0.14);
+          pos.y += py * (19 + pos.z * 0.15);
+          len *= 0.63 * intro.growth * (1 - 0.57 * warmth);
+          attract(pos, 1);
+        }
+        transform.position.copy(pos);
+        transform.rotation.set(
+          Math.sin(spin) * 0.76,
+          i >= limit ? 0.1 : Math.sin(spin * 0.7) * 0.87,
+          angle,
+          'ZXY',
+        );
+        transform.scale.setScalar(Math.max(0.001, len));
+        transform.updateMatrix();
+        leaves.setMatrixAt(i, transform.matrix);
+      }
+      leaves.instanceMatrix.needsUpdate = true;
+    }
+    function dust(t) {
+      for (let j = 0; j <= 180; j++) {
+        const u = j / 180;
+        fly(pos, u);
+        const x = pos.x + Math.sin(t * 0.46 + tau * u * 3) * 7;
+        const y = pos.y + Math.cos(t * 0.4 + tau * u * 4) * 8;
+        fly(tangent, u + 0.002);
+        const angle = Math.atan2(tangent.y - pos.y, tangent.x - pos.x) + Math.PI * 0.5;
+        const fx = Math.cos(angle) * 7,
+          fy = Math.sin(angle) * 7;
+        ribbon.setXYZ(2 * j, x - fx, y - fy, pos.z);
+        ribbon.setXYZ(2 * j + 1, x + fx, y + fy, pos.z);
+      }
+      ribbon.needsUpdate = true;
+      const attr = motes.geometry.attributes.position;
+      for (let i = 0; i < count; i++) {
+        const { u, v, z, q, r } = samples[i];
+        const a = q * tau + t * (0.24 + z * 0.46);
+        if (i < count * 0.42) {
+          // Ambient pollen rises through the whole view at different depths.
+          pos.set(
+            w * u + Math.sin(a) * 26,
+            h * ((v + 1 - ((t * (0.004 + 0.009 * r) + pose.depth * 0.08) % 1)) % 1),
+            (z - 0.5) * unit * 0.52,
+          );
+        } else {
+          fly(pos, u + t * (0.017 + 0.015 * q));
+          const spread = i % 3 === 1 ? 0.01 : 0.1;
+          pos.x += (r - 0.5) * unit * spread + Math.sin(a) * 6;
+          pos.y += (q - 0.5) * unit * spread + Math.cos(a) * 5;
+          pos.z += (z - 0.5) * 102;
+          if (archiveWeight > 0) {
+            const limb = limbs[i % (limbs.length - 1)];
+            const j = ((u + t * 0.081) % 1) * steps,
+              k = Math.floor(j);
+            tmp.lerpVectors(limb.spine[k], limb.spine[k + 1], j - k);
+            tmp.x += (z - 0.5) * 24;
+            tmp.y += (q - 0.5) * 22;
+            tmp.z += 7;
+            pos.lerp(tmp, archiveWeight * 0.89);
+          }
+          if (warmth > 0 && i % 4 === 0) {
+            tmp.set(seedX + scale * (r - 0.5) * 0.53, seedY - scale * (0.18 + q * 0.6), 55);
+            pos.lerp(tmp, warmth);
+          }
+        }
+        pos.x += px * (12 + pos.z * 0.12);
+        pos.y += py * (12 + pos.z * 0.12);
+        attract(pos, 1);
+        if (i < 58 && pointer.burst > 0) {
+          const d = (1 - pointer.burst) * unit * (0.08 + z * 0.32);
+          tmp.set(pointer.x + Math.cos(a) * d, pointer.y + Math.sin(a) * d - d * 0.46, 15);
+          pos.lerp(tmp, smooth(pointer.burst * 4));
+        }
+        attr.setXYZ(i, pos.x, pos.y, pos.z);
+      }
+      attr.needsUpdate = true;
+    }
+
+    let last = 0,
+      next = 0,
+      elapsed = 0,
+      slow = 0,
+      trigger;
+    function draw(time) {
+      if (time + 0.001 < next || !w || !h) return;
+      const interval = 1 / (mobile ? 30 : 60);
+      next = (time - next >= interval ? time : next) + interval;
+      const delta = time - last;
+      last = time;
+      elapsed += Math.min(0.065, delta);
+      // Back off on sustained frame drops, ignoring startup and tab switches.
+      if (elapsed > 2 && delta < 0.2) {
+        slow = Math.max(0, slow + Math.min(2, delta / interval) - 1.2);
+        if (slow > 22 && ratio > 0.82) {
+          ratio = Math.max(0.8, ratio * 0.82);
+          renderer.setPixelRatio(ratio);
+          uniforms.dpr.value = ratio;
+          count = Math.floor(count * 0.82);
+          motes.geometry.setDrawRange(0, count);
+          slow = 0;
+        }
+      }
+      step = Math.min(3, Math.floor(pose.stage));
+      blend = pose.stage - step;
+      warmth = smooth((pose.stage - 3.15) / 0.85);
+      archiveWeight = 1 - clamp(Math.abs(pose.stage - 2));
+      moss.style.opacity = Math.max(warmth, mobile ? 0 : archiveWeight * 0.6);
+      px = pointer.power * (pointer.x / w - 0.5);
+      py = pointer.power * (pointer.y / h - 0.5);
+      const floorX = archiveWeight * (w * 0.18 - seedX);
+      const floorY = archiveWeight * (h * 0.92 - seedY);
+      moss.style.transform =
+        'translate3d(' +
+        (px * 11 + floorX) +
+        'px,' +
+        (floorY + (1 - warmth - archiveWeight) * scale) +
+        'px,0)';
+      plate.style.opacity =
+        0.93 - 0.22 * Math.max(archiveWeight, 1 - Math.abs(pose.stage - 3)) - 0.26 * warmth;
+      uniforms.time.value = elapsed;
+      uniforms.light.value = intro.light;
+      uniforms.wave.value = pointer.wave;
+      uniforms.stage.value = pose.stage;
+      uniforms.sun.value[0] = mix(targets[step][0], targets[step + 1][0], blend) + px * 0.03;
+      uniforms.sun.value[1] = mix(targets[step][1], targets[step + 1][1], blend) + py * 0.03;
+      const openness = Math.max(0, 1 - Math.abs(pose.stage - 1));
+      plate.style.transform =
+        'translate3d(' +
+        (-px * 9 + w * 0.016 * Math.sin(pose.depth * 1.8)) +
+        'px,' +
+        (-py * 9 + (2 - pose.depth) * h * 0.014) +
+        'px,0) scale(' +
+        (1.08 - 0.08 * openness) +
+        ')';
+      grow(elapsed);
+      wind(elapsed);
+      dust(elapsed);
+      renderer.render(scene, camera);
+    }
+    function playback() {
+      gsap.ticker.remove(draw);
+      if (trigger && !document.hidden && !dialog.open) gsap.ticker.add(draw);
+    }
+    const resizer = new ResizeObserver(() => ScrollTrigger.refresh());
+    const modals = new MutationObserver(playback);
+    function follow(e) {
+      if (e.pointerType !== 'mouse') return;
+      const card = e.target.closest('.feature');
+      let x = e.clientX,
+        y = e.clientY;
+      if (card) {
+        const rect = card.getBoundingClientRect();
+        const dx = x - rect.left,
+          dy = y - rect.top;
+        gsap.to(card, {
+          rotationX: (0.5 - dy / rect.height) * 6,
+          rotationY: (dx / rect.width - 0.5) * 8,
+          duration: 0.85,
+          overwrite: 'auto',
+        });
+        if (Math.min(dx, rect.width - dx) < Math.min(dy, rect.height - dy))
+          x = dx < rect.width / 2 ? rect.left - 8 : rect.right + 8;
+        else y = dy < rect.height / 2 ? rect.top - 8 : rect.bottom + 8;
+      }
+      gsap.to(pointer, {
+        x,
+        y,
+        power: 1,
+        pull: card ? 1 : 0,
+        duration: 0.74,
+        ease: 'power2.out',
+        overwrite: 'auto',
+      });
+    }
+    function release() {
+      gsap.to(pointer, { power: 0, pull: 0, duration: 1, overwrite: 'auto' });
+    }
+    function flat(e) {
+      gsap.to(e.currentTarget, { rotationX: 0, rotationY: 0, duration: 1.1, overwrite: 'auto' });
+    }
+    function pulse(e) {
+      const item = e.target.closest('.catalogue a,.email');
+      if (!item || item.contains(e.relatedTarget)) return;
+      if (item.matches('.email')) {
+        const r = item.getBoundingClientRect();
+        pointer.x = e.clientX || r.left + r.width / 2;
+        pointer.y = e.clientY || r.top;
+        gsap.fromTo(
+          pointer,
+          { burst: 1 },
+          { burst: 0, duration: 2.2, ease: 'power1.out', overwrite: 'auto' },
+        );
+      } else gsap.fromTo(pointer, { wave: 1 }, { wave: 0, duration: 1.8, ease: 'none', overwrite: 'auto' });
+    }
+    const heading = $('#contact h2');
+    function start() {
+      if (trigger) return;
+      canvas.hidden = false;
+      layout();
+      trigger = ScrollTrigger.create({
+        animation: path,
+        start: 0,
+        end: 'max',
+        scrub: 0.84,
+        onRefreshInit: layout,
+      });
+      path.eventCallback('onUpdate', () => {
+        const amount = smooth((pose.stage - 3.19) / 0.77);
+        heading.style.opacity = amount;
+        heading.style.transform = 'translateY(' + (1 - amount) * 26 + 'px)';
+      });
+      const opening = scrollY < h * 0.4;
+      gsap.fromTo(
+        intro,
+        { light: opening ? 0 : 1, growth: opening ? 0 : 1 },
+        { light: 1, duration: 3, ease: 'sine.inOut' },
+      );
+      gsap.to(intro, { growth: 1, duration: 3.5, ease: 'power2.inOut' });
+      document.addEventListener('pointermove', follow, { passive: true });
+      document.addEventListener('pointerleave', release);
+      document.addEventListener('pointerover', pulse);
+      document.addEventListener('focusin', pulse);
+      document.addEventListener('visibilitychange', playback);
+      cards.forEach((card) => card.addEventListener('pointerleave', flat));
+      resizer.observe($('main'));
+      modals.observe(dialog, { attributes: true, attributeFilter: ['open'] });
+      playback();
+    }
+    function stop() {
+      canvas.hidden = true;
+      if (!trigger) return;
+      trigger.kill(false, true);
+      trigger = null;
+      playback();
+      resizer.disconnect();
+      modals.disconnect();
+      document.removeEventListener('pointermove', follow);
+      document.removeEventListener('pointerleave', release);
+      document.removeEventListener('pointerover', pulse);
+      document.removeEventListener('focusin', pulse);
+      document.removeEventListener('visibilitychange', playback);
+      gsap.killTweensOf([intro, pointer, ...cards]);
+      cards.forEach((card) => card.removeEventListener('pointerleave', flat));
+      gsap.set(cards, { clearProps: 'transform' });
+      plate.style.transform = '';
+      plate.style.opacity = '';
+      moss.style.opacity = 0;
+      heading.style.opacity = '';
+      heading.style.transform = '';
+    }
+    return { start, stop };
+  }
+  let engine;
+  function sync() {
+    if (root.classList.contains('rm')) {
+      engine?.stop();
+      return;
+    }
+    if (!engine) {
+      const gl = canvas.getContext('webgl2', { alpha: true, antialias: true });
+      if (!gl) return;
+      engine = createForest(gl);
+    }
+    engine.start();
+  }
+  canvas.addEventListener('webglcontextlost', () => engine?.stop());
+  canvas.addEventListener('webglcontextrestored', sync);
+  window.addEventListener('portfolio-motion', sync);
+  sync();
+})();

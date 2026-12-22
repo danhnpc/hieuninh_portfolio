@@ -1,0 +1,5 @@
+# Local source videos
+/new-project/**/*.mp4
+
+# Windows thumbnail cache
+Thumbs.db

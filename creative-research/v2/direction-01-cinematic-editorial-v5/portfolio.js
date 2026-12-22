@@ -1,0 +1,353 @@
+'use strict';
+
+const { projects } = window.PORTFOLIO;
+const asset = path => window.ASSET_ROOT + path.split('/').map(encodeURIComponent).join('/');
+const findProject = slug => projects.find(project => project.slug === slug);
+const hero = document.querySelector('.hero');
+const scene = document.querySelector('.scene');
+const works = document.querySelector('#works');
+const archive = document.querySelector('#archive');
+const projectDialog = document.querySelector('#project');
+const lightbox = document.querySelector('#lightbox');
+const motion = document.querySelector('#motion');
+const systemMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const smallScreen = matchMedia('(max-width: 740px), (max-aspect-ratio: 4/5)');
+const disciplines = [
+  ['Design', 'From printed spreads to an augmented reality book.', 'afk-forever'],
+  ['Video editing', 'Illustrated scenes cut to tell a story.', 'heoro'],
+  ['AI art', 'A series of eleven AI-generated compositions.', 'ai-generated-art-1'],
+  ['Photography', 'A collection of portraits and candid moments.', 'photo-project-1']
+];
+const features = [
+  { slug: 'afk-forever', cover: 30, kind: 'Augmented reality book' },
+  { slug: 'heoro', cover: 10, kind: 'Animated short' }
+];
+const descriptions = {
+  'afk-forever': 'An augmented reality book in 49 spreads.',
+  'heoro': 'An animated short, from character sketches to the finished film.',
+  'ai-generated-art-1': 'Eleven experiments with generative imagery.'
+};
+
+function artwork(item, alt = '') {
+  const image = new Image(item.w, item.h);
+  image.alt = alt;
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  image.src = asset(item.s);
+  return image;
+}
+
+function setPoint(active) {
+  document.querySelectorAll('.point').forEach(point => {
+    point.querySelector('button').setAttribute('aria-expanded', point === active);
+    point.querySelector('.note').hidden = point !== active;
+  });
+}
+
+function buildPoints() {
+  const group = document.querySelector('.points');
+  disciplines.forEach(([label, copy, slug], index) => {
+    const point = document.createElement('div');
+    point.className = 'point';
+    point.style.setProperty('--offset', (1.05 + index * .11) + 's');
+    point.innerHTML = `
+      <button aria-label="${label}" aria-expanded="false" aria-controls="note-${slug}">
+        <b aria-hidden="true">0${index + 1}</b> ${label}<span class="leader"></span>
+      </button>
+      <div class="note" id="note-${slug}" data-title="${label}" hidden>
+        <p>${copy}</p><a href="#/work/${slug}">View ${findProject(slug).name} ↗</a>
+      </div>`;
+    point.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse') setPoint(point);
+    });
+    point.addEventListener('pointerleave', event => {
+      if (event.pointerType === 'mouse' && !point.matches(':has(:focus-visible)')) setPoint(null);
+    });
+    point.querySelector('button').addEventListener('click', event => {
+      const mouse = event.pointerType === 'mouse' && event.detail > 0;
+      setPoint(mouse || point.querySelector('.note').hidden ? point : null);
+    });
+    point.addEventListener('focusout', event => {
+      if (!point.contains(event.relatedTarget)) setPoint(null);
+    });
+    group.append(point);
+  });
+  document.addEventListener('pointerdown', event => {
+    if (!group.contains(event.target)) setPoint(null);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const active = group.querySelector('[aria-expanded=true]');
+    if (active && group.contains(document.activeElement)) active.focus();
+    setPoint(null);
+  });
+}
+
+function stopPreview(card) {
+  const video = card.querySelector('video');
+  card.classList.remove('playing');
+  if (video) video.pause();
+}
+
+function buildFeatures() {
+  const grid = works.querySelector('.features');
+  features.forEach(({slug, cover, kind}) => {
+    const project = findProject(slug);
+    const card = document.createElement('a');
+    card.href = '#/work/' + slug;
+    card.className = 'feature';
+    card.innerHTML = `
+      <span class="open-arrow" aria-hidden="true">↗</span>
+      <div class="caption"><span class="kind">${kind}</span><h3>${project.name}</h3></div>`;
+    card.prepend(artwork(project.images[cover - 1]));
+    card.addEventListener('pointerenter', event => {
+      if (event.pointerType !== 'mouse' || reduced || getComputedStyle(card.querySelector('.caption')).opacity !== '1') return;
+      let preview = card.querySelector('video');
+      if (!preview) {
+        preview = document.createElement('video');
+        preview.setAttribute('aria-hidden', 'true');
+        preview.muted = true;
+        preview.playsInline = true;
+        preview.src = asset(project.videos[0].s);
+        preview.addEventListener('timeupdate', () => {
+          if (preview.currentTime >= 4.5) stopPreview(card);
+        });
+        preview.addEventListener('ended', () => stopPreview(card));
+        card.prepend(preview);
+      }
+      preview.currentTime = 0;
+      preview.play().then(() => {
+        if (!preview.paused) card.classList.add('playing');
+      }).catch(() => stopPreview(card));
+    });
+    card.addEventListener('pointerleave', () => stopPreview(card));
+    grid.append(card);
+  });
+}
+
+let observer;
+let reduced;
+let preference;
+try { preference = localStorage.getItem('constellation-v5-motion'); } catch {}
+function setupSequence() {
+  observer?.disconnect();
+  const cards = [...works.querySelectorAll('.feature')];
+  cards.forEach(stopPreview);
+  works.classList.toggle('animated', !reduced);
+  if (reduced) return;
+
+  function reveal(element, visible, delay) {
+    element.style.setProperty('--delay', delay + 's');
+    element.classList.toggle('visible', visible);
+  }
+  observer = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      const card = entry.target;
+      const show = entry.isIntersecting;
+      const delay = smallScreen.matches ? .15 : .25 + cards.indexOf(card) * .48;
+      reveal(card, show, delay);
+      reveal(card.querySelector('img'), show, delay + .1);
+      reveal(card.querySelector('.caption'), show, delay + 2);
+      reveal(card.querySelector('.open-arrow'), show, delay + 1.65);
+      if (!show) stopPreview(card);
+    }
+    const anyVisible = cards.some(card => card.classList.contains('visible'));
+    reveal(works.querySelector('.intro'), anyVisible, 2.1);
+    reveal(works.querySelector('.more'), anyVisible, 2.6);
+  });
+  cards.forEach(card => observer.observe(card));
+}
+
+let scrollFrame;
+const header = document.querySelector('header');
+let previousY = 0;
+function moveScene() {
+  if (scrollFrame) return;
+  scrollFrame = requestAnimationFrame(() => {
+    const y = window.scrollY;
+    if (y < window.innerHeight * .85 || y > previousY) header.classList.remove('floating');
+    else if (y < previousY) header.classList.add('floating');
+    if (!reduced && (y <= window.innerHeight || previousY <= window.innerHeight)) {
+      scene.style.setProperty('--drift', Math.min(y, window.innerHeight) * .16 + 'px');
+    }
+    previousY = y;
+    scrollFrame = null;
+  });
+}
+function applyMotion() {
+  reduced = preference ? preference === 'reduce' : systemMotion.matches;
+  document.documentElement.classList.toggle('rm', reduced);
+  document.documentElement.classList.toggle('motion-enabled', !reduced);
+  motion.setAttribute('aria-pressed', reduced);
+  motion.querySelector('.motion-label').textContent = reduced ? 'Motion off' : 'Motion on';
+  setupSequence();
+  moveScene();
+  window.dispatchEvent(new Event('portfolio-motion'));
+}
+motion.addEventListener('click', () => {
+  preference = reduced ? 'full' : 'reduce';
+  try { localStorage.setItem('constellation-v5-motion', preference); } catch {}
+  applyMotion();
+});
+systemMotion.addEventListener('change', applyMotion);
+window.addEventListener('scroll', moveScene, { passive: true });
+
+const filters = {
+  All: () => true,
+  Design: project => project.type === 'design',
+  Video: project => project.videos.length > 0,
+  'AI': project => project.type === 'AI',
+  Photography: project => project.slug === 'photo-project-1'
+};
+function showArchive(filter) {
+  const selected = Object.keys(filters).find(key => key.toLowerCase() === filter) || 'All';
+  const choices = archive.querySelector('.filters');
+  if (!choices.children.length) {
+    Object.keys(filters).forEach(key => {
+      const link = document.createElement('a');
+      link.href = '#/work' + (key === 'All' ? '' : '?filter=' + key.toLowerCase());
+      link.textContent = key;
+      choices.append(link);
+    });
+  }
+  for (const link of choices.children) {
+    if (link.textContent === selected) link.setAttribute('aria-current', 'true');
+    else link.removeAttribute('aria-current');
+  }
+  const catalogue = archive.querySelector('.catalogue');
+  catalogue.replaceChildren();
+  projects.filter(filters[selected]).forEach(project => {
+    const link = document.createElement('a');
+    link.href = '#/work/' + project.slug;
+    link.append(artwork(project.thumb), project.name);
+    catalogue.append(link);
+  });
+}
+
+let currentProject;
+let slide;
+function showSlide(index) {
+  const { images, name } = currentProject;
+  slide = (index + images.length) % images.length;
+  const image = artwork(images[slide], name + ' — image ' + (slide + 1));
+  image.loading = 'eager';
+  lightbox.querySelector('img').replaceWith(image);
+  lightbox.querySelector('.bar span').textContent = (slide + 1) + ' / ' + images.length;
+  if (!lightbox.open) lightbox.showModal();
+}
+lightbox.querySelector('.bar button').onclick = () => lightbox.close();
+lightbox.querySelector('.viewer button:first-child').onclick = () => showSlide(slide - 1);
+lightbox.querySelector('.viewer button:last-child').onclick = () => showSlide(slide + 1);
+lightbox.addEventListener('keydown', event => {
+  if (event.key === 'ArrowRight') showSlide(slide + 1);
+  if (event.key === 'ArrowLeft') showSlide(slide - 1);
+});
+
+function showProject(project) {
+  currentProject = project;
+  works.querySelectorAll('.feature').forEach(stopPreview);
+  const article = projectDialog.querySelector('article');
+  article.innerHTML = '<h2 id="project-title"></h2><p></p>';
+  article.querySelector('h2').textContent = project.name;
+  article.querySelector('p').textContent = descriptions[project.slug] || project.desc;
+  project.videos.forEach((item, index) => {
+    const film = document.createElement('video');
+    film.controls = true;
+    film.playsInline = true;
+    film.preload = 'none';
+    film.poster = asset(item.poster || project.thumb.s);
+    film.src = asset(item.s);
+    film.setAttribute('aria-label', project.name + ' — video ' + (index + 1));
+    film.onplay = () => {
+      article.querySelectorAll('video').forEach(other => {
+        if (other !== film) other.pause();
+      });
+    };
+    article.append(film);
+  });
+  const gallery = document.createElement('div');
+  gallery.className = 'gallery';
+  project.images.forEach((item, index) => {
+    const button = document.createElement('button');
+    button.setAttribute('aria-label', 'Enlarge image ' + (index + 1));
+    button.append(artwork(item));
+    button.onclick = () => showSlide(index);
+    gallery.append(button);
+  });
+  article.append(gallery);
+  const adjacent = projectDialog.querySelector('.adjacent');
+  adjacent.replaceChildren();
+  for (const direction of [-1, 1]) {
+    const next = projects[(projects.indexOf(project) + direction + projects.length) % projects.length];
+    const link = document.createElement('a');
+    link.href = '#/work/' + next.slug;
+    link.textContent = direction < 0 ? '← ' + next.name : next.name + ' →';
+    adjacent.append(link);
+  }
+  if (!projectDialog.open) projectDialog.showModal();
+  projectDialog.scrollTop = 0;
+  projectDialog.querySelector('button').focus({preventScroll: true});
+}
+const homeTitle = document.title;
+let projectTrigger;
+function route({initial = false, restore = false} = {}) {
+  const [path, query] = location.hash.slice(2).split('?');
+  const [key, slug] = path.split('/');
+  const project = key === 'work' && findProject(slug);
+  setPoint(null);
+  if (lightbox.open) lightbox.close();
+  if (project) {
+    document.title = project.name + ' — Ninh Phan Quang Hiếu';
+    showProject(project);
+    return;
+  }
+  document.title = homeTitle;
+  if (projectDialog.open) {
+    projectDialog.close();
+    projectDialog.querySelector('article').replaceChildren();
+    if (restore && projectTrigger?.isConnected) {
+      projectTrigger.focus({preventScroll: true});
+      return;
+    }
+  }
+  const section = key === 'work' ? 'archive' : key || 'home';
+  if (section === 'archive') showArchive(new URLSearchParams(query).get('filter'));
+  const target = ['works', 'archive', 'about', 'contact'].includes(section) ? document.getElementById(section) : hero;
+  if (initial && target === hero) return;
+  target.scrollIntoView({behavior: initial || reduced ? 'instant' : 'smooth'});
+  if (!target.contains(document.activeElement)) target.focus({preventScroll: true});
+}
+
+// A project occupies one history entry, including when browsing adjacent projects.
+document.addEventListener('click', event => {
+  const link = event.target.closest('a[href^="#/"]');
+  if (!link || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+  event.preventDefault();
+  const detail = link.hash.startsWith('#/work/');
+  if (detail && !projectDialog.open) {
+    // The callout link disappears on navigation. Return focus to its numbered control.
+    projectTrigger = link.closest('.point')?.querySelector('button') || link;
+  }
+  const replace = projectDialog.open || link.hash === location.hash;
+  const state = detail ? { fromPage: projectDialog.open ? history.state?.fromPage : true } : {};
+  history[replace ? 'replaceState' : 'pushState'](state, '', link.hash);
+  route();
+});
+function closeProject() {
+  if (history.state?.fromPage) history.back();
+  else {
+    history.replaceState({}, '', '#/work');
+    route({initial: true});
+  }
+}
+projectDialog.querySelector('button').onclick = closeProject;
+projectDialog.addEventListener('cancel', event => {
+  event.preventDefault();
+  closeProject();
+});
+window.addEventListener('popstate', () => route({restore: true}));
+buildPoints();
+buildFeatures();
+showArchive();
+applyMotion();
+route({initial: true});

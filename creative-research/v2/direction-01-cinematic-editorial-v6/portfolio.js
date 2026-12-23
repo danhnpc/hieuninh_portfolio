@@ -199,6 +199,70 @@ const filters = {
   'AI': project => project.type === 'AI',
   Photography: project => project.slug === 'photo-project-1'
 };
+const catalogue = archive.querySelector('.catalogue');
+
+// Keep the existing Archive order independent of the project viewer.
+const opening = ['tu-tu-final-animation', 'heoro', 'neopets-faeries-fragments', 'afk-forever', 'ai-generated-art-1'];
+const galleryOrder = [
+  ...opening.map(findProject),
+  ...projects.filter(project => !opening.includes(project.slug))
+];
+
+function archiveThumbnail(project) {
+  const {slug, thumb} = project;
+  const image = new Image(thumb.w, thumb.h);
+  image.alt = '';
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  image.sizes = 'auto, (max-width: 640px) 90vw, (max-width: 1100px) 45vw, min(41vw, 620px)';
+  image.srcset = [720, 1280].map(width => `archive-thumbs/${slug}-${width}.webp ${width}w`).join(', ');
+  image.src = asset(thumb.s);
+  return image;
+}
+const cardReveals = new IntersectionObserver(entries => {
+  let order = 0;
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting || !target.isConnected) continue;
+    cardReveals.unobserve(target);
+    target.style.setProperty('--delay', Math.min(order++, 3) * 110 + 'ms');
+    target.classList.remove('waiting');
+    if (!reduced && !target.matches(':focus-visible')) target.classList.add('arriving');
+  }
+}, {rootMargin: '0px 0px 36px'});
+// A card that already appeared must stay visible when tabbing past it.
+function finishReveal(event) {
+  const card = event.target.closest('.catalogue a');
+  if (!card) return;
+  cardReveals.unobserve(card);
+  card.classList.remove('waiting', 'arriving');
+}
+catalogue.addEventListener('animationend', finishReveal);
+catalogue.addEventListener('animationcancel', finishReveal);
+catalogue.addEventListener('focusin', finishReveal);
+
+// Only the reflection tracks the pointer. The grid and caption stay aligned.
+function reflect(event) {
+  if (reduced || event.pointerType !== 'mouse') return;
+  const link = event.currentTarget;
+  const {clientX, clientY} = event;
+  cancelAnimationFrame(link.glintFrame);
+  link.glintFrame = requestAnimationFrame(() => {
+    const rect = link.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+    const glass = link.firstElementChild.style;
+    glass.setProperty('--glint-x', x * 100 + '%');
+    glass.setProperty('--glint-y', y * 100 + '%');
+  });
+}
+function resetReflection(event) {
+  const link = event.currentTarget;
+  cancelAnimationFrame(link.glintFrame);
+  const glass = link.firstElementChild.style;
+  glass.removeProperty('--glint-x');
+  glass.removeProperty('--glint-y');
+}
+
 function showArchive(filter) {
   const selected = Object.keys(filters).find(key => key.toLowerCase() === filter) || 'All';
   const choices = archive.querySelector('.filters');
@@ -214,13 +278,36 @@ function showArchive(filter) {
     if (link.textContent === selected) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   }
-  const catalogue = archive.querySelector('.catalogue');
+  if (catalogue.dataset.filter === selected) return;
+  catalogue.dataset.filter = selected;
+  cardReveals.disconnect();
   catalogue.replaceChildren();
-  projects.filter(filters[selected]).forEach(project => {
+  galleryOrder.filter(filters[selected]).forEach(project => {
     const link = document.createElement('a');
     link.href = '#/work/' + project.slug;
-    link.append(artwork(project.thumb), project.name);
+    const glass = document.createElement('span');
+    glass.className = 'archive-glass';
+    const caption = document.createElement('span');
+    caption.className = 'archive-label';
+    caption.textContent = project.name;
+    const art = document.createElement('span');
+    art.className = 'archive-art';
+    art.append(archiveThumbnail(project));
+    glass.append(art, caption);
+    if (project.slug === opening[0] || project.slug === 'afk-forever') {
+      const tag = document.createElement('span');
+      tag.className = 'archive-tag';
+      tag.setAttribute('aria-hidden', 'true');
+      tag.textContent = project.slug === opening[0] ? '3D' : 'Design';
+      glass.append(tag);
+    }
+    link.append(glass);
+    link.addEventListener('pointermove', reflect);
+    link.addEventListener('pointerleave', resetReflection);
+    link.addEventListener('pointercancel', resetReflection);
+    link.classList.add('waiting');
     catalogue.append(link);
+    cardReveals.observe(link);
   });
 }
 

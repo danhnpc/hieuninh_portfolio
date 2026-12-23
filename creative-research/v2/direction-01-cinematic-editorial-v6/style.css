@@ -309,26 +309,206 @@ h3 { font: 400 clamp(34px, 3.6vw, 60px)/1 var(--serif); letter-spacing: -.035em 
   transform: none;
   transition: none;
 }
-.filters { display: flex; flex-wrap: wrap; gap: 6px 20px }
-.filters a { padding: 13px 0; color: var(--muted) }
-.filters a[aria-current], .filters a:hover { color: var(--gold); text-decoration: underline; text-underline-offset: 8px }
-.catalogue { display: grid; grid-template-columns: repeat(3,1fr); gap: 40px 20px }
-.catalogue a { min-width: 0; font-size: 17px }
-.catalogue img { aspect-ratio: 16/10; object-fit: cover; border-radius: 10px; margin-bottom: 14px; transition: transform .5s var(--ease) }
-.catalogue a:hover img { transform: translateY(-6px) }
+/* The archive shares the forest canvas with the rest of the journey. */
 #archive {
   display: grid;
-  grid-template-columns: 35% 1fr;
+  grid-template-columns: 29% 68%;
   align-items: start;
-  gap: 5%;
+  gap: 3%;
+  padding-top: clamp(88px, 7.2vw, 118px);
 }
 #archive .intro {
   flex-direction: column;
   align-items: start;
   position: sticky;
-  top: max(90px, 13svh);
+  top: clamp(105px, 25svh, 280px);
+  z-index: 2;
+  margin-top: min(6vw, 90px);
+  gap: 22px;
 }
-#archive .catalogue { grid-template-columns: repeat(2,minmax(0,1fr)) }
+#archive .intro p { max-width: 21ch; font-size: clamp(16px, 1.25vw, 19px); color: var(--cream) }
+#archive .intro::before {
+  content: "";
+  position: absolute;
+  inset: -35% -12% -22% -14%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse, #030b068c 10%, transparent 72%);
+}
+.filters {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 32px;
+  background: #04070390;
+  backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 1px #ffffdc19;
+}
+.filters a {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  padding-inline: clamp(6px, .83vw, 13px);
+  border-radius: inherit;
+  letter-spacing: .045em;
+  color: var(--cream);
+  transition: background-color .28s, color .28s;
+}
+.filters a:hover { color: var(--sunlight); background-color: #f5d69a14 }
+.filters a[aria-current] {
+  color: var(--sunlight);
+  background: linear-gradient(120deg, #dcaf5d60, #cf972717);
+  box-shadow: inset 0 0 0 1px #ffe195a6, 0 0 14px #ffd17f38;
+}
+
+/* One gutter sets both axes. Paired spans share a baseline after four projects. */
+.archive-stage { container-type: inline-size; min-width: 0 }
+.catalogue {
+  --gutter: clamp(16px, 2.45cqw, 24px);
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: calc(7.5cqw - var(--gutter) * .9);
+  gap: var(--gutter);
+}
+.catalogue a {
+  grid-column: span 6;
+  grid-row: span 4;
+  min-width: 0;
+  min-height: 0;
+  color: var(--cream);
+  font-size: clamp(15px, 1.88cqw, 18px);
+  line-height: 1.3;
+  letter-spacing: -.018em;
+  --radius: clamp(15px, 2.2cqw, 22px);
+  border-radius: var(--radius);
+  scroll-margin-block: 105px;
+}
+.catalogue a:is(:first-child, :nth-child(3)) { grid-row: span 5 }
+.catalogue a:only-child { grid-column: span 10; grid-row: span 7 }
+@media (min-width: 1101px) {
+  /* Portrait and wide feature, three supporting works, then a reversed split. */
+  .catalogue a:nth-child(5) { grid-area: span 5 / span 4 }
+  .catalogue a:nth-child(6) { grid-area: span 5 / span 8 }
+  .catalogue a:nth-child(n+7):nth-child(-n+9) { grid-area: span 3 / span 4 }
+  .catalogue a:nth-child(10) { grid-area: span 5 / span 7 }
+  .catalogue a:nth-child(11) { grid-area: span 5 / span 5 }
+  .catalogue a:nth-child(n+12) { grid-area: span 3 / span 4 }
+  .catalogue a:nth-child(12) { grid-column: span 5 }
+  .catalogue a:nth-child(13) { grid-column: span 3 }
+  /* Filtering out still images shifts the landscape artwork into different slots. */
+  .catalogue[data-filter="Video"] a:nth-child(5) { grid-column: span 8 }
+  .catalogue[data-filter="Video"] a:nth-child(6) { grid-column: span 4 }
+  .catalogue[data-filter="Video"] a:nth-child(10) { grid-area: span 4 / span 5 }
+  .catalogue[data-filter="Video"] a:nth-child(11) { grid-area: span 4 / span 7 }
+}
+@media (min-width: 641px) and (max-width: 1100px) {
+  .catalogue a:nth-child(4n+2):nth-child(n+6),
+  .catalogue a:nth-child(4n+3):nth-child(n+7) { grid-row: span 5 }
+  .catalogue a:nth-child(10):nth-last-child(2) { grid-row: span 4 }
+  .catalogue a:last-child:nth-child(odd) { grid-column: 1 / -1; grid-row: span 7 }
+}
+.catalogue a:focus-visible { outline: 2px solid var(--sunlight); outline-offset: 5px }
+.archive-glass {
+  --rim: clamp(5px, .75cqw, 8px);
+  --glint-x: 15%;
+  --glint-y: 0%;
+  display: block;
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  border-radius: inherit;
+  padding: var(--rim);
+  background:
+    linear-gradient(133deg, #fff6d23d, transparent 34%, #15201626 64%, #ddbb832b),
+    #0b170f80;
+  -webkit-backdrop-filter: blur(9px) saturate(1.12);
+  backdrop-filter: blur(9px) saturate(1.12);
+  box-shadow: 0 9px 22px -10px #0107039c, inset 0 1px 3px #fffbe135, inset 0 -1px 2px #ffe9ad36;
+  transition: transform .48s var(--ease), box-shadow .48s;
+}
+.archive-glass::before, .archive-glass::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  border-radius: inherit;
+}
+.archive-glass::before {
+  padding: 1px;
+  background:
+    radial-gradient(150px circle at var(--glint-x) var(--glint-y), #fff9ddcb, transparent),
+    linear-gradient(132deg, #ffedbfc4, #ddbb8359 35%, #fff6dc36 57%, #f8d8a485 83%, #ffedc43d);
+  mask: linear-gradient(black 0 0) content-box, linear-gradient(black 0 0);
+  mask-composite: exclude;
+}
+.archive-glass::after {
+  background: radial-gradient(ellipse 60% 78% at var(--glint-x) var(--glint-y), #fff3cf28, transparent);
+  opacity: 0;
+  transition: opacity .4s;
+}
+@supports not (mask-composite: exclude) {
+  .archive-glass::before { padding: 0; background: none; border: 1px solid #ddbb8380 }
+}
+.archive-art {
+  display: block;
+  height: 100%;
+  border-radius: calc(var(--radius) - var(--rim));
+  overflow: hidden;
+  background: #0e1c12;
+}
+.archive-art img {
+  height: 100%;
+  object-fit: cover;
+  transition: transform .8s var(--ease);
+}
+.catalogue a[href$="/call-of-duty"] img { object-position: center 30% }
+.archive-label {
+  position: absolute;
+  inset: var(--rim);
+  border-radius: calc(var(--radius) - var(--rim));
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10px;
+  padding: clamp(13px, 2.1cqw, 21px);
+  text-shadow: 0 1px 4px #020801cf;
+  background: linear-gradient(0deg, #020804f5, #050c06b8 38px, transparent 107px);
+}
+.archive-label::after {
+  content: '↗' / '';
+  flex: none;
+  font: 1.18em/1 Arial, sans-serif;
+  color: var(--cream);
+}
+.archive-tag {
+  position: absolute;
+  top: calc(var(--rim) + 14px);
+  left: calc(var(--rim) + 14px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  background: #0e100cb8;
+  color: var(--cream);
+  font-size: 12px;
+  border-radius: 30px;
+  backdrop-filter: blur(6px);
+}
+.archive-tag::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--sunlight) }
+@media (hover: hover) and (pointer: fine) {
+  .catalogue a:hover .archive-glass {
+    box-shadow: inset 0 0 0 1px #f5d69a70, 0 14px 26px -11px #010703bc;
+  }
+  .catalogue a:hover .archive-label::after { color: var(--sunlight) }
+  .motion-enabled .catalogue a:hover .archive-glass { transform: translateY(-4px) scale(1.006) }
+  .motion-enabled .catalogue a:hover .archive-glass::after { opacity: 1 }
+  .motion-enabled .catalogue a:hover img { transform: scale(1.036) }
+}
+.motion-enabled .catalogue .waiting:not(:focus-visible) { opacity: 0 }
+.motion-enabled .catalogue .arriving:not(:focus-visible) {
+  animation: archive-in .76s var(--ease) var(--delay) backwards;
+}
+@keyframes archive-in { from { opacity: 0; transform: translateY(13px) } }
 #about { display: grid; grid-template-columns: .85fr 1fr; gap: 10%; align-items: center }
 #about img { border-radius: 50% 50% 4px 4px; aspect-ratio: 1; object-fit: cover }
 #about p { margin-top: 24px; font-size: clamp(16px, 1.45vw, 21px) }
@@ -372,16 +552,23 @@ article video { max-height: 72svh; background: #030608; margin-bottom: 22px }
 .viewer img { height: 100%; min-height: 0; object-fit: contain }
 .viewer button { font-size: 26px; height: 60px }
 
+@media (max-width: 1170px) {
+  .filters a { font-size: 10px; padding-inline: 7px }
+  .archive-label { padding: 10px }
+}
+@media (max-width: 980px), (max-aspect-ratio: 4/5) {
+  #archive { display: block; padding-top: 78px }
+  #archive .intro { position: static; margin-top: 0; gap: 14px; margin-bottom: 54px }
+  #archive .intro::before { display: none }
+  #archive .intro p { max-width: none }
+  .filters a { padding-inline: 11px; font-size: 11px }
+}
 @media (max-width: 900px) {
   .point { --reach: calc(var(--size) * .24) }
   .role { max-width: 19ch }
   .intro { flex-direction: column; align-items: start; gap: 16px }
-  .catalogue { grid-template-columns: 1fr 1fr }
 }
 @media (max-width: 740px), (max-aspect-ratio: 4/5) {
-  #archive { display: block }
-  #archive .intro { position: static }
-  #archive .catalogue { gap: 34px 18px }
   .features { gap: 88px }
   #contact { min-height: 95svh }
   #contact h2 { margin-top: 42svh }
@@ -427,10 +614,20 @@ article video { max-height: 72svh; background: #030608; margin-bottom: 22px }
   .features, #about { grid-template-columns: 1fr; gap: 26px }
   #about img { max-width: 330px }
   .feature { min-height: clamp(275px, 76vw, 410px) }
-  .catalogue, .gallery { grid-template-columns: 1fr 1fr; gap: 22px 12px }
-  .catalogue a { font-size: 14px }
+  .gallery { grid-template-columns: 1fr 1fr; gap: 22px 12px }
   .viewer { grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0,1fr) 70px }
   .viewer img { grid-area: 1/1/2/3 }
+}
+@media (max-width: 640px) {
+  #archive .intro { margin-bottom: 46px }
+  .filters { width: min(100%, 376px); justify-content: space-between }
+  .filters a { font-size: clamp(9px, 2.7vw, 11px); padding-inline: clamp(5px, 1.65vw, 10px) }
+  .catalogue { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; gap: 20px }
+  .catalogue a:nth-child(n) { grid-area: auto; aspect-ratio: 1.58; font-size: 16px }
+  .catalogue a:first-child { aspect-ratio: 1.42 }
+  .catalogue a[href$="/shegan"] { aspect-ratio: 2 }
+  .catalogue a[href$="/call-of-duty"] { aspect-ratio: 1.24 }
+  .archive-label { padding: 14px }
 }
 @media (max-width: 385px) {
   :root { --edge: 14px }

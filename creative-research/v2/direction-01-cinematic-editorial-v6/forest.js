@@ -4,6 +4,7 @@
   const T = window.ForestLib;
   if (!T) return;
   const { gsap, ScrollTrigger, Vector3: V } = T;
+  const theme = window.ForestTheme;
   gsap.registerPlugin(ScrollTrigger);
   const root = document.documentElement;
   const $ = (selector) => document.querySelector(selector);
@@ -31,7 +32,61 @@
     sun: { value: [0.7, 0.2] },
     seedPos: { value: [0.7, 0.5] },
     dpr: { value: 1 },
+    leafBase: { value: new V() },
+    leafMid: { value: new V() },
+    leafTip: { value: new V() },
+    season: { value: 0 },
   };
+  const atmosphere = {};
+  for (const [name, value] of Object.entries(theme.config)) {
+    if (typeof value === 'string') continue;
+    atmosphere[name] = { value: Array.isArray(value) ? new V(...value) : value };
+  }
+  Object.assign(uniforms, atmosphere);
+
+  // The forest shaders use display RGB. Keep both ramps in that same space.
+  const ramp = colors => colors.map(rgb =>
+    new V(rgb >> 16, (rgb >> 8) & 255, rgb & 255).multiplyScalar(1 / 255));
+  // Forest to Harvest and Jade to Moonlight, at 20% scroll intervals.
+  const nature = ramp([0x418349, 0xa8cd52, 0xf5c549, 0xf7a634, 0xec802e, 0xc15b39]);
+  const midnight = ramp([0x106747, 0x249789, 0x287ac2, 0x49cbd9, 0xb4e4f1, 0x469f9d]);
+  const daylightColor = new V();
+  function sampleSpectrum(out, position, daylight) {
+    position = Math.max(0, Math.min(position, nature.length - 1));
+    const i = Math.min(Math.floor(position), nature.length - 2);
+    const t = smooth(position - i);
+    daylightColor.lerpVectors(nature[i], nature[i + 1], t);
+    out.lerpVectors(midnight[i], midnight[i + 1], t).lerp(daylightColor, daylight);
+  }
+  // Sample either side of the current stop for gradients along each blade.
+  function updateBotany(progress) {
+    uniforms.season.value = progress;
+    const daylight = atmosphere.daylight.value;
+    const position = progress * (nature.length - 1);
+    sampleSpectrum(uniforms.leafBase.value, position - .65, daylight);
+    sampleSpectrum(uniforms.leafMid.value, position, daylight);
+    sampleSpectrum(uniforms.leafTip.value, position + .72, daylight);
+  }
+
+  let atmosphereTween;
+  function updateAtmosphere(immediate = false) {
+    atmosphereTween?.kill();
+    atmosphereTween = immediate || theme.reduceMotion
+      ? null
+      : gsap.timeline({ defaults: { duration: 1.1, ease: 'sine.inOut' } });
+    for (const [name, uniform] of Object.entries(atmosphere)) {
+      const value = theme.config[name];
+      if (Array.isArray(value)) {
+        const [x, y, z] = value;
+        if (atmosphereTween) atmosphereTween.to(uniform.value, { x, y, z }, 0);
+        else uniform.value.set(x, y, z);
+      } else if (atmosphereTween) {
+        atmosphereTween.to(uniform, { value }, 0);
+      } else {
+        uniform.value = value;
+      }
+    }
+  }
   function surface(vertexShader, fragmentShader, options = {}) {
     return new T.ShaderMaterial({
       uniforms,
@@ -53,22 +108,26 @@
         `
       varying vec2 v;
       uniform float time, stage, light, wave;
+      uniform vec3 sunTint, hazeTint;
+      uniform float sunStrength, hazeStrength;
       uniform vec2 sun, screenSize, seedPos;
       void main(){
         vec2 aspect=vec2(screenSize.x/screenSize.y,1.);
-        vec2 d=(v-sun)*aspect;
-        float a=atan(d.x,d.y)+.48;
+        float contact=smoothstep(3.15,4.,stage);
+        vec2 source=sun-vec2(.18*(1.-contact),0.);
+        vec2 d=(v-source)*aspect;
+        float a=atan(d.x,d.y)-mix(.47,-.48,contact);
         float flutter=.045*sin(time*.19+stage);
         float breaks=.5+.5*sin(23.*a+flutter*9.+1.6*sin(a*6.-time*.16));
         float dust=.55+.45*sin(63.*a+sin(27.*a+time*.18)*1.3+time*.09);
         float rays=pow(breaks,2.)*.38+pow(dust,5.)*.22+.21;
-        float beam=exp(-a*a*2.5)*exp(-length(d)*1.6)*smoothstep(-.09,.16,d.y);
+        float beam=exp(-a*a*4.8)*exp(-length(d)*1.7)*smoothstep(-.09,.16,d.y);
         float mist=.5+.5*sin(v.y*17.+sin(v.x*10.+time*.08)+time*.12);
         float glow=exp(-length(d)*5.8);
         float seed=exp(-length((v-seedPos)*aspect)*10.)*smoothstep(3.42,4.,stage);
-        vec3 gold=vec3(1.,.79,.40);
-        vec3 tint=gold*(glow*.44+beam*rays*.49+seed*.51)
-          +vec3(.38,.52,.30)*(.038+.045*mist)*sin(v.y*3.14);
+        vec3 tint=sunTint*(glow*.26+beam*rays*.61)*sunStrength
+          +vec3(1.,.77,.42)*seed*.51
+          +hazeTint*(.038+.045*mist)*sin(v.y*3.14)*hazeStrength;
         tint=(tint+wave*beam*.12)*light;
         gl_FragColor=vec4(tint,tint.r);
       }`,
@@ -89,20 +148,20 @@
   // A tapered tube per limb. Rings share vertices, forks share their parent's spine.
   const sides = 6,
     steps = 18;
-  function limbGeometry() {
+  function limbGeometry(accent) {
     const geo = new T.BufferGeometry();
     const indices = [],
       uv = [];
     for (let j = 0; j <= steps; j++)
       for (let i = 0; i < sides; i++) {
-        uv.push(i / sides, j / steps);
+        uv.push(i / sides, j / steps, accent ? 1 : 0);
         if (j === steps) continue;
         const a = j * sides + i,
           b = j * sides + ((i + 1) % sides);
         indices.push(a, b, a + sides, b, b + sides, a + sides);
       }
     geo.setIndex(indices);
-    geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2));
+    geo.setAttribute('branchData', new T.BufferAttribute(new Float32Array(uv), 3));
     geo.setAttribute(
       'position',
       new T.BufferAttribute(new Float32Array((steps + 1) * sides * 3), 3).setUsage(T.DynamicDrawUsage),
@@ -111,24 +170,32 @@
   }
   const bark = surface(
     `
-    varying vec2 tex;
+    attribute vec3 branchData;
+    varying vec3 tex;
     varying vec2 loc;
     void main(){
-      tex=uv;
+      tex=branchData;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       loc=gl_Position.xy/gl_Position.w;
     }`,
     `
-    varying vec2 tex;
+    varying vec3 tex;
     varying vec2 loc;
     uniform float time,wave;
+    uniform float ambient;
+    uniform vec3 sunTint, leafBase, leafMid;
+    uniform float daylight;
     void main(){
       float ridge=sin(tex.x*86.+2.*sin(tex.y*9.)+sin(tex.y*46.));
       float lit=pow(max(0.,sin(tex.x*6.283+2.5)),3.);
       float moss=smoothstep(.3,1.,sin(tex.y*12.+ridge*.4+tex.x*4.));
       vec3 c=mix(vec3(.072,.072,.04),vec3(.135,.226,.104),moss*.76);
+      // Only moss on the tapered ends of the branches takes on pigment.
+      vec3 dye=mix(leafBase,leafMid,tex.y);
+      float mask=tex.z*smoothstep(.22,.85,tex.y);
+      c=mix(c,dye*.42,moss*mask*.8)+dye*lit*mask*(1.-daylight)*.18;
       float ripple=wave*exp(-pow(abs(length(loc)-1.7*(1.-wave))*5.,2.));
-      gl_FragColor=vec4(c*(.8+.26*ridge)+vec3(.86,.59,.25)*(lit*(.32+ridge*.09)+ripple),1.);
+      gl_FragColor=vec4(c*(.8+.26*ridge)*ambient+sunTint*vec3(.86,.747,.625)*(lit*(.32+ridge*.09)+ripple),1.);
     }`,
   );
   function writeLimb(limb, radius, growth) {
@@ -156,7 +223,7 @@
     attr.needsUpdate = true;
   }
   // A folded blade with a raised midrib and translucent, vein-textured edges.
-  function leafGeometry() {
+  function leafGeometry(petal = false) {
     const geo = new T.BufferGeometry(),
       pos = [],
       uv = [],
@@ -166,9 +233,10 @@
         curve = Math.sin(Math.PI * u);
       for (let j = -1; j <= 1; j++) {
         pos.push(
-          u,
-          j * 0.255 * curve ** 0.86 + 0.046 * curve,
-          0.14 * u * u + 0.065 * curve * (1 - Math.abs(j)),
+          petal ? u - .05 * (1 - Math.abs(j)) * u ** 8 : u,
+          j * (petal ? .41 * Math.sqrt(curve) * (.55 + u) : .255 * curve ** .86 + .046 * curve),
+          petal ? .18 * u * u + .1 * curve * Math.abs(j)
+            : .14 * u * u + .065 * curve * (1 - Math.abs(j)),
         );
         uv.push(u, j);
         const a = i * 3 + j + 1;
@@ -188,6 +256,7 @@
         `
       varying vec2 v;
       varying vec3 tint;
+      varying vec2 pigment;
       varying float facing;
       varying vec2 screen;
       void main(){
@@ -196,22 +265,33 @@
         screen=gl_Position.xy/gl_Position.w;
         v=uv;
         tint=instanceColor;
+        float id=float(gl_InstanceID);
+        // One in five, including one of the three final sprout leaves.
+        pigment=vec2(1.-step(.5,abs(mod(id,5.)-3.)),fract(id*.618034));
         vec3 n=normalize(mat3(instanceMatrix)*normal);
         facing=abs(dot(n,normalize(vec3(.64,-.73,.43))));
       }`,
         `
-      varying vec2 v,screen;
+      varying vec2 v,screen,pigment;
       varying vec3 tint;
       varying float facing;
       uniform float time,wave;
+      uniform float ambient;
+      uniform vec3 foliageTint, sunTint, leafBase, leafMid, leafTip;
+      uniform float daylight;
       void main(){
         float edge=abs(v.y);
         float vein=1.-smoothstep(0.,.045,edge);
         vein+=pow(max(0.,cos((v.x-edge*.21)*48.)),12.)*.27;
         float spec=pow(facing,7.);
         float flash=wave*exp(-pow(abs(length(screen)-(1.-wave)*1.6)*4.,2.));
-        vec3 c=tint*(.43+.58*facing+.22*sin(v.x*3.14))+
-          vec3(1.,.84,.43)*(.23*spec+.095*vein+.16*pow(edge,7.)+flash*.65);
+        float u=smoothstep(0.,1.,v.x+.52*(pigment.y-.5)+.08*edge);
+        vec3 dye=mix(leafBase,leafMid,smoothstep(0.,.55,u));
+        dye=mix(dye,leafTip,smoothstep(.55,1.,u));
+        vec3 blade=mix(tint*foliageTint,dye*(.72+.20*pigment.y),pigment.x*(.7+.28*u));
+        vec3 c=blade*(.43+.58*facing+.22*sin(v.x*3.14))*ambient+
+          sunTint*vec3(1.,1.063,1.075)*(.23*spec+.095*vein+.16*pow(edge,7.)+flash*.65);
+        c+=vec3(.32,.85,.92)*pigment.x*(1.-daylight)*(.26*vein+.09*exp(-edge*12.));
         gl_FragColor=vec4(c,1.);
       }`,
       ),
@@ -223,6 +303,42 @@
     for (let i = 0; i < count; i++)
       mesh.setColorAt(i, new T.Color().setHex(palette[i % palette.length]).convertLinearToSRGB());
     return mesh;
+  }
+  // One instanced draw for all the curved, five-petalled blossoms.
+  function flowers(capacity) {
+    const petals = new T.InstancedMesh(leafGeometry(true), surface(
+      `
+      varying vec2 v;
+      varying float lightness;
+      varying vec3 tint;
+      void main(){
+        v=uv;
+        tint=instanceColor;
+        vec3 n=normalize(mat3(instanceMatrix)*normal);
+        lightness=.79+.21*abs(dot(n,normalize(vec3(.64,-.73,.43))));
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+      `
+      varying vec2 v;
+      varying float lightness;
+      varying vec3 tint;
+      uniform float ambient,daylight;
+      void main(){
+        float edge=smoothstep(.66,1.,max(v.x,abs(v.y)));
+        vec3 blush=mix(tint*vec3(.93,.65,.84),tint,daylight);
+        vec3 rim=mix(vec3(1.,.77,.87),vec3(1.,.95,.85),daylight);
+        vec3 petal=mix(blush*vec3(.82,.47,.58),blush,smoothstep(.1,.57,v.x));
+        petal=mix(petal,rim,.36*edge);
+        petal*=.97+.03*cos(17.*v.y+2.*sin(v.x*4.));
+        petal=mix(vec3(.99,.73,.32),petal,smoothstep(.1,.22,v.x));
+        gl_FragColor=vec4(petal*lightness*mix(1.,ambient,.44),1.);
+      }`
+    ), capacity);
+    petals.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    petals.setColorAt(0, new T.Color());
+    petals.instanceColor.setUsage(T.DynamicDrawUsage);
+    petals.frustumCulled = false;
+    return petals;
   }
   function pollen(count) {
     const geo = new T.BufferGeometry();
@@ -237,6 +353,8 @@
         `
       attribute float noise;
       uniform float time,dpr,light,stage;
+      uniform float pollenStrength,daylight,season;
+      uniform vec3 pollenGold,pollenIvory,foliageTint;
       varying float lum;
       varying vec3 shade;
       void main(){
@@ -244,8 +362,10 @@
         float pulse=.78+.22*sin(time*(.6+noise)+noise*71.);
         float bright=pow(noise,6.);
         gl_PointSize=dpr*(3.4+bright*15.)*pulse*clamp(1.+position.z*.001,.55,1.55);
-        lum=light*pulse*(.52+bright*.51);
-        shade=mod(float(gl_VertexID),7.)<1.?vec3(.68,.85,.39):mix(vec3(1.,.61,.18),vec3(1.,.94,.78),noise*.78);
+        lum=light*pulse*(.52+bright*.51)*pollenStrength;
+        shade=mod(float(gl_VertexID),7.)<1.?vec3(.68,.85,.39)*foliageTint:mix(pollenGold,pollenIvory,noise*.78);
+        float ice=(1.-daylight)*(1.-step(1.,mod(float(gl_VertexID),6.)));
+        shade=mix(shade,mix(vec3(.21,.8,.9),vec3(.74,.94,1.),season),ice);
       }`,
         `
       varying float lum;
@@ -299,6 +419,8 @@
     `,
         `
       uniform float time,stage,light;
+      uniform float pollenStrength;
+      uniform vec3 pollenGold;
       varying vec2 v;
       void main(){
         float arc=6.283*v.x;
@@ -306,7 +428,7 @@
         float streak=.21*exp(-v.y*v.y*5.)+.63*exp(-v.y*v.y*170.);
         float fade=smoothstep(0.,.024,v.x)*smoothstep(0.,.024,1.-v.x);
         float energy=(.12+.85*head)*light*fade*smoothstep(.0,.8,abs(stage-2.));
-        gl_FragColor=vec4(1.,.76,.34,streak*energy);
+        gl_FragColor=vec4(mix(pollenGold,vec3(1.,.91,.63),.35),streak*energy*pollenStrength);
       }`,
         { transparent: true, depthWrite: false, blending: T.AdditiveBlending },
       ),
@@ -323,7 +445,8 @@
     }));
     const limbs = [];
     function addLimb(parent, attach, side, level) {
-      const mesh = new T.Mesh(limbGeometry(), bark);
+      const accent = level === 1 && attach % 4 === 0;
+      const mesh = new T.Mesh(limbGeometry(accent), bark);
       mesh.frustumCulled = false;
       const limb = {
         parent,
@@ -346,6 +469,48 @@
       }
     }
     const stem = addLimb(null, 0, 0, 3);
+    // Fill outward-facing forks first. A second pass adds nearby flowers, then
+    // buds along the finer twigs. Leave some sites green even at full bloom.
+    const forks = limbs.filter(limb => limb.level === 1);
+    const colors = [0xff97b4, 0xef728e, 0xffb19e, 0xff89a7, 0xffc0ca, 0xffe3c1]
+      .map(hex => new T.Color().setHex(hex).convertLinearToSRGB());
+    function flowerSites(compact) {
+      const sites = [];
+      const order = [0, 7, 2, 9, 1, 8, 3, 10, 4, 11, 5, 12, 6, 13];
+      function add(fork, pass) {
+        const branch = forks[fork];
+        const short = branch.attach === 16;
+        const twig = pass === 2 || pass === 4;
+        const limb = twig && !short
+          ? limbs.find(l => l.parent === branch && l.attach === (pass === 2 ? 8 : 13))
+          : branch;
+        const node = short ? [6, 2, 8, 4, 7][pass] : [9, 4, 11, 14, 7][pass];
+        const size = [1, .74, .86, .65, .72][pass];
+        const color = colors[(fork * 3 + pass + Math.floor(fork / 2)) % colors.length];
+        sites.push({ limb, node, size, color });
+      }
+      const early = compact ? 4 : 8;
+      for (let i = 0; i < early; i++) {
+        add(order[i], 0);
+        add(order[i], 1);
+      }
+      // The lower twigs stay visible beside the two Selected Work cards.
+      const exposed = [0, 7, 1, 8];
+      for (const fork of exposed) add(fork, 2);
+      for (let i = early; i < order.length; i++) add(order[i], 0);
+      for (let i = early; i < order.length; i++) add(order[i], 1);
+      for (const fork of compact ? order.slice(0, 8) : order) {
+        if (!exposed.includes(fork)) add(fork, 2);
+      }
+      if (!compact) {
+        for (const pass of [3, 4]) for (const fork of order) add(fork, pass);
+      }
+      return sites;
+    }
+    const fullBloom = flowerSites(false);
+    const compactBloom = flowerSites(true);
+    const petals = flowers(fullBloom.length * 5 + 10);
+    woods.add(petals);
     const rockMaterial = surface(
       `
       varying vec3 n,p;
@@ -356,12 +521,13 @@
       }`,
       `
       varying vec3 n,p;
+      uniform float ambient;
       void main(){
         float grain=fract(sin(dot(floor(p*79.),vec3(32.,45.,19.)))*6341.);
         float m=smoothstep(-.27,.42,-p.y+.25*sin(p.x*9.)+grain*.32);
         vec3 base=mix(vec3(.12,.115,.085),vec3(.32,.43,.15),m);
         float facing=max(0.,dot(n,vec3(.45,-.67,.48)));
-        gl_FragColor=vec4(base*(.27+.78*facing)*(.74+.48*grain),1.);
+        gl_FragColor=vec4(base*(.27+.78*facing)*(.74+.48*grain)*ambient,1.);
       }`,
     );
     const rocks = Array.from({ length: 12 }, (_, i) => {
@@ -548,7 +714,8 @@
     function grow(t) {
       const U = unit;
       const size = mix(mobile ? 6 : 11, mobile ? 4 : 16, archiveWeight);
-      const growth = intro.growth;
+      // Start with enough branch length to carry the opening clusters.
+      const growth = mix(.66, 1, intro.growth);
       const release = 1 - 0.74 * smooth(1 - Math.abs(pose.stage - 3));
       for (const limb of limbs) {
         if (limb === stem) continue;
@@ -613,6 +780,58 @@
         v.x += dx * force;
         v.y += dy * force;
       }
+    }
+    function bloom(t) {
+      const progress = uniforms.season.value;
+      const flowering = mobile ? compactBloom : fullBloom;
+      // Interpolate the five coverage targets over the entire ScrollTrigger.
+      const coverage = .225 + .60 * progress - .20 * Math.max(0, progress - .75);
+      let index = 0;
+      function blossom(limb, node, scaleFactor, color, age) {
+        const open = smooth((age - .025) / .105);
+        // Keep flowers rooted in the foliage as the forks settle onto the moss.
+        const growth = limb === stem ? warmth : smooth((limb.growth - node / steps) * 7);
+        const size = (mobile ? 11 : 16) * scaleFactor * (.82 + .27 * limb.bend) * growth
+          * smooth(age / .046) * (.48 + .52 * open) * (limb === stem ? 1 : 1 - .21 * warmth);
+        if (size < .1) return;
+        transform.position.copy(limb.spine[node]);
+        transform.position.z += 12;
+        const phase = node + limb.bend * tau;
+        const sway = .08 * Math.sin(t * 1.15 + phase);
+        for (let k = 0; k < 5; k++) {
+          const angle = k * tau / 5 + phase + sway;
+          transform.rotation.set(.32 * limb.side + sway + .29 * Math.sin(phase), .48 * Math.cos(phase), angle, 'XYZ');
+          transform.rotateY(-1.12 * (1 - open) - .13 * Math.sin(angle * 3));
+          transform.scale.set(size * (1 + .08 * Math.sin(angle * 3)), size * (.56 + .44 * open), size);
+          transform.updateMatrix();
+          petals.setColorAt(index, color);
+          petals.setMatrixAt(index++, transform.matrix);
+        }
+      }
+      for (let i = 0; i < flowering.length; i++) {
+        const age = coverage - i / flowering.length;
+        if (age <= 0) break;
+        const { limb, node, size, color } = flowering[i];
+        blossom(limb, node, size, color, age);
+      }
+      if (warmth > 0) blossom(stem, steps, 1, colors[3], warmth * .2);
+      // Detached petals follow the existing leaf paths, in the same draw call.
+      for (let i = 0; i < (mobile ? 3 : 5); i++) {
+        const { u, v, q } = samples[500 + i];
+        const size = (mobile ? 8 : 12) * (.6 + .4 * v) * smooth((progress - .68 - .18 * q) * 8);
+        if (size < .25) continue;
+        fly(transform.position, u + .026 * t);
+        transform.position.x += (q - .5) * unit * .2;
+        transform.position.y += 17 * Math.sin(t + u * tau);
+        transform.rotation.set(t * .55 + q, Math.sin(t + v), t * .35 + u * tau);
+        transform.scale.setScalar(size);
+        transform.updateMatrix();
+        petals.setColorAt(index, colors[i]);
+        petals.setMatrixAt(index++, transform.matrix);
+      }
+      petals.count = index;
+      petals.instanceMatrix.needsUpdate = true;
+      petals.instanceColor.needsUpdate = true;
     }
     function wind(t) {
       const limit = leafCount - 3;
@@ -769,6 +988,7 @@
         'px,0)';
       plate.style.opacity =
         0.93 - 0.22 * Math.max(archiveWeight, 1 - Math.abs(pose.stage - 3)) - 0.26 * warmth;
+      updateBotany(path.progress());
       uniforms.time.value = elapsed;
       uniforms.light.value = intro.light;
       uniforms.wave.value = pointer.wave;
@@ -786,6 +1006,7 @@
         ')';
       grow(elapsed);
       wind(elapsed);
+      bloom(elapsed);
       dust(elapsed);
       renderer.render(scene, camera);
     }
@@ -906,6 +1127,7 @@
   function sync() {
     if (root.classList.contains('rm')) {
       engine?.stop();
+      updateAtmosphere(true);
       return;
     }
     if (!engine) {
@@ -915,8 +1137,15 @@
     }
     engine.start();
   }
-  canvas.addEventListener('webglcontextlost', () => engine?.stop());
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    engine?.stop();
+  });
   canvas.addEventListener('webglcontextrestored', sync);
+  window.addEventListener('portfolio-theme', () => updateAtmosphere(!engine || canvas.hidden));
+  window.addEventListener('portfolio-theme-motion', () => {
+    if (theme.reduceMotion) updateAtmosphere(true);
+  });
   window.addEventListener('portfolio-motion', sync);
   sync();
 })();

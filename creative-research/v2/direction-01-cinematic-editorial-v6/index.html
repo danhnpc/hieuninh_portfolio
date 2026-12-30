@@ -9,24 +9,28 @@
   <script src="theme.js"></script>
   <link rel="preload" as="image" href="clearing.webp">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 28Q1 6 28 3Q28 27 5 28L22 10Z' fill='%23DDBB83'/%3E%3C/svg%3E">
-  <link rel="preload" href="fonts/Newsreader-latin-normal-23.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/Newsreader-latin-italic-20.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/manrope.css">
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="style.css">
   <script defer src="data.js"></script>
   <script defer src="portfolio.js"></script>
   <script defer src="vendor.js"></script>
+  <script defer src="origin.js"></script>
   <script defer src="forest.js"></script>
 </head>
 <body>
   <div class="woodland" aria-hidden="true">
-    <img src="clearing.webp" alt="" width="1672" height="941" fetchpriority="high">
+    <div class="habitat">
+      <img src="clearing.webp" alt="" width="1672" height="941" fetchpriority="high">
+    </div>
+    <div class="still-frame"></div>
     <img class="moss" src="moss.webp" alt="">
     <canvas id="forest" hidden></canvas>
   </div>
   <a href="#/works" class="skip">Skip to work</a>
   <header>
-    <a class="brand" href="#/" aria-label="Hiếu, home">Hiếu<span>.</span></a>
+    <a class="brand" href="#/" aria-label="Tom, home">Tom</a>
     <nav aria-label="Main">
       <a href="#/works">Work</a>
       <a href="#/work">Archive</a>
@@ -34,7 +38,7 @@
     </nav>
     <div class="header-actions">
       <a href="#/contact" class="contact-link">Contact <span aria-hidden="true">↗</span></a>
-      <button type="button" id="theme-toggle" aria-label="Sunlit Forest" aria-pressed="false" hidden>
+      <button type="button" id="theme-toggle" aria-label="Dark mode" aria-pressed="false" hidden>
         <svg class="sun-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
           <circle cx="12" cy="12" r="4" fill="currentColor"></circle>
           <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"></path>
@@ -46,27 +50,49 @@
     </div>
   </header>
   <main>
-    <section class="hero" id="home" tabindex="-1" aria-labelledby="name">
-      <div class="scene">
-        <img class="portrait" src="portrait-cutout.png" width="1049" height="1499" alt="Hiếu wearing round glasses and a denim jacket" fetchpriority="high">
-        <h1 id="name" translate="no" aria-label="Ninh Phan Quang Hiếu">
-          <span>Ninh</span> <span>Phan</span> <span>Quang</span> <em>Hiếu</em>
-        </h1>
-        <div class="points" id="capabilities" role="group" aria-label="Explore disciplines"></div>
-      </div>
-      <div class="hero-base">
-        <span class="role">Visual designer <i>&amp;</i> video editor</span>
-        <a href="#/works" class="down"><span aria-hidden="true">↓</span> Selected work</a>
-        <button type="button" id="motion" aria-label="Reduce motion" aria-pressed="false">
-          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-          <span class="motion-label">Motion on</span>
+    <section id="origin" tabindex="-1" aria-labelledby="origin-title">
+      <div class="origin-stage">
+        <video playsinline loop muted preload="metadata" poster="origin-poster.webp"
+          src="../../../Editable%20Portfolio%20Website_files/Video/map_effect.mp4"
+          aria-labelledby="origin-title" width="3840" height="2160"></video>
+        <div class="origin-frame" aria-hidden="true"></div>
+        <h2 id="origin-title">
+          <span class="origin-label">01 — My origin</span>
+          <em>Vietnam</em> is<br> where I'm from
+        </h2>
+        <button class="origin-toggle" type="button" aria-label="Play My Origin with sound">
+          <svg viewBox="0 0 32 32" fill="currentColor" aria-hidden="true">
+            <path class="play-icon" d="M9 6a2 2 0 0 1 3-1.7l17 10a2 2 0 0 1 0 3.4l-17 10A2 2 0 0 1 9 26Z"/>
+            <path class="pause-icon" d="M7 5h6v22H7zm12 0h6v22h-6z"/>
+          </svg>
         </button>
+        <a class="origin-enter" href="#/home">Scroll to explore <span aria-hidden="true">↓</span></a>
+      </div>
+    </section>
+    <section id="home" tabindex="-1" aria-labelledby="name">
+      <div class="hero">
+        <div class="scene">
+          <img class="portrait" src="avatar/hero.webp?v=2" width="420" height="710" alt="Hiếu smiling in glasses and a black graphic shirt" fetchpriority="high">
+          <h1 id="name" translate="no" aria-label="Tom Hiếu">
+            <span>Tom</span> <em>Hiếu</em>
+          </h1>
+          <div class="points" id="capabilities" role="group" aria-label="Explore disciplines"></div>
+        </div>
+        <div class="hero-base">
+          <span class="role">Visual designer <i>&amp;</i> video editor</span>
+          <a href="#/works" class="down"><span aria-hidden="true">↓</span> Selected work</a>
+          <button type="button" id="motion" aria-label="Reduce motion" aria-pressed="false">
+            <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="motion-label">Motion on</span>
+          </button>
+        </div>
       </div>
     </section>
     <section id="works" class="section" tabindex="-1" aria-labelledby="works-title">
       <div class="intro">
-        <h2 id="works-title">Selected <em>work.</em></h2>
-        <p>Two illustrated stories, one in augmented reality and one in motion.</p>
+        <h2 id="works-title">Selected <em>Work</em></h2>
+        <p>A collection of stories, ideas, and experiments.</p>
+        <div class="filters" role="group" aria-label="Browse archive by category"></div>
       </div>
       <div class="features"></div>
       <a class="more" href="#/work">Explore the archive <span aria-hidden="true">↓</span></a>
@@ -82,17 +108,21 @@
       </div>
     </section>
     <section id="about" class="section" tabindex="-1" aria-labelledby="about-title">
-      <img src="../../../Editable%20Portfolio%20Website_files/icon/avatar.jpg" alt="Hiếu in an autumn garden" width="960" height="951" loading="lazy">
+      <figure class="city-frame">
+        <img src="avatar/city.webp?v=2" alt="Hiếu standing with crossed arms in front of a Gothic church" width="1536" height="1024" loading="lazy">
+      </figure>
       <div>
-        <h2 id="about-title">I’m <em>Hiếu.</em></h2>
-        <p>I’m a visual designer and video editor. I work with illustration, photography and AI, taking stories from the printed page to the screen.</p>
-        <a class="more" target="_blank" rel="noopener" href="../../../Editable%20Portfolio%20Website_files/Ninh%20Phan%20Quang%20Hieu_CV.pdf">View CV <span aria-hidden="true">↗</span></a>
+        <h2 id="about-title">I’m <em>Hiếu</em></h2>
+        <p>I’m a cinematographer and video editor based in Ho Chi Minh City, passionate about visual storytelling and creative filmmaking.</p>
+        <p>I’ve worked across game trailers, AI-generated product videos, and commercial content for brands like Reforged Lab and Penguin Secret Agency.</p>
+        <p>Most recently, at CO Enterprise, I created promotional videos for food and beverage brands, combining editing, color grading, sound design, and visual effects to bring each project to life.</p>
+        <a class="more" target="_blank" rel="noopener" href="Ninh-Phan-Quang-Hieu-CV.pdf">View CV <span aria-hidden="true">↗</span></a>
       </div>
     </section>
     <footer id="contact" class="section" tabindex="-1">
       <h2>Let’s <em>talk.</em></h2>
-      <a class="email" href="mailto:quanghieu7535@gmail.com">quanghieu7535@gmail.com ↗</a>
-      <div class="foot"><a href="tel:0931804640">0931 804 640</a><a href="#/">Back to top ↑</a></div>
+      <a class="email" href="mailto:quanghieu7535@gmail.com"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="m3 7 9 7 9-7"/></svg>quanghieu7535@gmail.com ↗</a>
+      <div class="foot"><a href="tel:0931804640"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M6 3H4a2 2 0 0 0-2 2c1 9 8 16 17 17a2 2 0 0 0 2-2v-3l-5-2-2 2a16 16 0 0 1-7-7l2-2-2-5Z"/></svg>0931 804 640</a><a href="#/">Back to top ↑</a></div>
     </footer>
   </main>
   <dialog id="project" aria-labelledby="project-title">

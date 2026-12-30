@@ -1,9 +1,54 @@
 'use strict';
 
-const { projects } = window.PORTFOLIO;
-const asset = path => window.ASSET_ROOT + path.split('/').map(encodeURIComponent).join('/');
+const newFilms = [
+  {
+    slug: 'fantasy-drama-ep-4',
+    name: 'Fantasy Drama — Episode 4',
+    type: 'AI',
+    desc: 'An AI video edit that cuts from a confrontation in a dimly lit room to a chase through the streets.',
+    file: 'AI VIDEO EDITOR/Final/EP 4(1).mp4'
+  },
+  {
+    slug: 'they-broke-me-now-they-beg',
+    name: 'They Broke Me, Now They Beg',
+    type: 'AI',
+    desc: 'Episode 9 of a vertical AI drama. Close-ups and reaction shots build tension during a public judgment.',
+    file: 'AI VIDEO EDITOR/They Broke Me, Now They Beg/EP 9.mp4'
+  },
+  {
+    slug: 'tsui-wah',
+    name: 'Tsui Wah',
+    desc: 'A restaurant reel that cuts between two diners, a cup of milk tea and a stolen bite.',
+    file: 'CO Angency/20 Tsui Wah NovDec 2026 REELS/Nov POST 6 Food So Good, You’ll Sneak a Bite.mp4'
+  },
+  {
+    slug: 'kafey-haus',
+    name: 'Kafey Haus — This or That',
+    desc: 'A split-screen reel puts tea and matcha affogato side by side, from the first scoop to the final pour.',
+    file: 'CO Angency/Kafey Haus/Mar POST 8 This or That (Reel).mp4'
+  },
+  {
+    slug: 'shopquantum',
+    name: 'Shopquantum',
+    desc: 'A short web animation showing how a chat request brings up product and order details.',
+    file: 'Shopquantum web/GIF 5.mp4',
+    landscape: true
+  }
+];
+const projects = [
+  ...newFilms.map(({file, landscape, ...project}) => ({
+    type: 'project',
+    ...project,
+    thumb: {w: 1280, h: landscape ? 960 : 2276},
+    videos: [{s: file, root: '../../../new-project/'}],
+    images: []
+  })),
+  ...window.PORTFOLIO.projects
+];
+const asset = (path, root = window.ASSET_ROOT) => root + path.split('/').map(encodeURIComponent).join('/');
+const archivePoster = project => `archive-thumbs/${project.slug}-1280.webp`;
 const findProject = slug => projects.find(project => project.slug === slug);
-const hero = document.querySelector('.hero');
+const hero = document.querySelector('#home');
 const scene = document.querySelector('.scene');
 const works = document.querySelector('#works');
 const archive = document.querySelector('#archive');
@@ -20,7 +65,8 @@ const disciplines = [
 ];
 const features = [
   { slug: 'afk-forever', cover: 30, kind: 'Augmented reality book' },
-  { slug: 'heoro', cover: 10, kind: 'Animated short' }
+  { slug: 'heoro', cover: 10, kind: 'Animated short' },
+  { slug: 'tu-tu-final-animation', kind: '3D animation' }
 ];
 const descriptions = {
   'afk-forever': 'An augmented reality book in 49 spreads.',
@@ -96,19 +142,22 @@ function buildFeatures() {
     const card = document.createElement('a');
     card.href = '#/work/' + slug;
     card.className = 'feature';
+    card.addEventListener('pointermove', reflect);
+    card.addEventListener('pointerleave', resetReflection);
+    card.addEventListener('pointercancel', resetReflection);
     card.innerHTML = `
       <span class="open-arrow" aria-hidden="true">↗</span>
       <div class="caption"><span class="kind">${kind}</span><h3>${project.name}</h3></div>`;
-    card.prepend(artwork(project.images[cover - 1]));
+    card.prepend(cover ? artwork(project.images[cover - 1]) : archiveThumbnail(project));
     card.addEventListener('pointerenter', event => {
-      if (event.pointerType !== 'mouse' || reduced || getComputedStyle(card.querySelector('.caption')).opacity !== '1') return;
+      if (!project.videos.length || event.pointerType !== 'mouse' || reduced || getComputedStyle(card.querySelector('.caption')).opacity !== '1') return;
       let preview = card.querySelector('video');
       if (!preview) {
         preview = document.createElement('video');
         preview.setAttribute('aria-hidden', 'true');
         preview.muted = true;
         preview.playsInline = true;
-        preview.src = asset(project.videos[0].s);
+        preview.src = asset(project.videos[0].s, project.videos[0].root);
         preview.addEventListener('timeupdate', () => {
           if (preview.currentTime >= 4.5) stopPreview(card);
         });
@@ -144,29 +193,24 @@ function setupSequence() {
     for (const entry of entries) {
       const card = entry.target;
       const show = entry.isIntersecting;
-      const delay = smallScreen.matches ? .15 : .25 + cards.indexOf(card) * .48;
+      const delay = smallScreen.matches ? .15 : .25 + cards.indexOf(card) * .18;
       reveal(card, show, delay);
       reveal(card.querySelector('img'), show, delay + .1);
-      reveal(card.querySelector('.caption'), show, delay + 2);
-      reveal(card.querySelector('.open-arrow'), show, delay + 1.65);
+      reveal(card.querySelector('.caption'), show, delay + .55);
+      reveal(card.querySelector('.open-arrow'), show, delay + .45);
       if (!show) stopPreview(card);
     }
-    const anyVisible = cards.some(card => card.classList.contains('visible'));
-    reveal(works.querySelector('.intro'), anyVisible, 2.1);
-    reveal(works.querySelector('.more'), anyVisible, 2.6);
+    reveal(works.querySelector('.more'), cards.some(card => card.classList.contains('visible')), .6);
   });
   cards.forEach(card => observer.observe(card));
 }
 
 let scrollFrame;
-const header = document.querySelector('header');
 let previousY = 0;
 function moveScene() {
   if (scrollFrame) return;
   scrollFrame = requestAnimationFrame(() => {
-    const y = window.scrollY;
-    if (y < window.innerHeight * .85 || y > previousY) header.classList.remove('floating');
-    else if (y < previousY) header.classList.add('floating');
+    const y = Math.max(0, window.scrollY - hero.offsetTop);
     if (!reduced && (y <= window.innerHeight || previousY <= window.innerHeight)) {
       scene.style.setProperty('--drift', Math.min(y, window.innerHeight) * .16 + 'px');
     }
@@ -202,11 +246,14 @@ const filters = {
 const catalogue = archive.querySelector('.catalogue');
 
 // Keep the existing Archive order independent of the project viewer.
-const opening = ['tu-tu-final-animation', 'heoro', 'neopets-faeries-fragments', 'afk-forever', 'ai-generated-art-1'];
+// Keep older direct links available while curating the archive and its next/previous links.
 const galleryOrder = [
-  ...opening.map(findProject),
-  ...projects.filter(project => !opening.includes(project.slug))
-];
+  'fantasy-drama-ep-4', 'tu-tu-final-animation', 'tsui-wah', 'heoro',
+  'ai-generated-art-1', 'afk-forever', 'they-broke-me-now-they-beg',
+  'shopquantum', 'neopets-faeries-fragments', 'shegan', 'kafey-haus',
+  'cupid', 'call-of-duty', 'photo-project-1', 'horse-racing-solitaire',
+  'wedding-days', 'kien-tre'
+].map(findProject);
 
 function archiveThumbnail(project) {
   const {slug, thumb} = project;
@@ -216,7 +263,7 @@ function archiveThumbnail(project) {
   image.decoding = 'async';
   image.sizes = 'auto, (max-width: 640px) 90vw, (max-width: 1100px) 45vw, min(41vw, 620px)';
   image.srcset = [720, 1280].map(width => `archive-thumbs/${slug}-${width}.webp ${width}w`).join(', ');
-  image.src = asset(thumb.s);
+  image.src = thumb.s ? asset(thumb.s) : archivePoster(project);
   return image;
 }
 const cardReveals = new IntersectionObserver(entries => {
@@ -250,7 +297,7 @@ function reflect(event) {
     const rect = link.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
-    const glass = link.firstElementChild.style;
+    const glass = link.style;
     glass.setProperty('--glint-x', x * 100 + '%');
     glass.setProperty('--glint-y', y * 100 + '%');
   });
@@ -258,7 +305,7 @@ function reflect(event) {
 function resetReflection(event) {
   const link = event.currentTarget;
   cancelAnimationFrame(link.glintFrame);
-  const glass = link.firstElementChild.style;
+  const glass = link.style;
   glass.removeProperty('--glint-x');
   glass.removeProperty('--glint-y');
 }
@@ -267,12 +314,14 @@ function showArchive(filter) {
   const selected = Object.keys(filters).find(key => key.toLowerCase() === filter) || 'All';
   const choices = archive.querySelector('.filters');
   if (!choices.children.length) {
-    Object.keys(filters).forEach(key => {
-      const link = document.createElement('a');
-      link.href = '#/work' + (key === 'All' ? '' : '?filter=' + key.toLowerCase());
-      link.textContent = key;
-      choices.append(link);
-    });
+    for (const group of document.querySelectorAll('.filters')) {
+      for (const key of Object.keys(filters)) {
+        const link = document.createElement('a');
+        link.href = '#/work' + (key === 'All' ? '' : '?filter=' + key.toLowerCase());
+        link.textContent = key;
+        group.append(link);
+      }
+    }
   }
   for (const link of choices.children) {
     if (link.textContent === selected) link.setAttribute('aria-current', 'true');
@@ -294,11 +343,11 @@ function showArchive(filter) {
     art.className = 'archive-art';
     art.append(archiveThumbnail(project));
     glass.append(art, caption);
-    if (project.slug === opening[0] || project.slug === 'afk-forever') {
+    if (project.slug === 'tu-tu-final-animation' || project.slug === 'afk-forever') {
       const tag = document.createElement('span');
       tag.className = 'archive-tag';
       tag.setAttribute('aria-hidden', 'true');
-      tag.textContent = project.slug === opening[0] ? '3D' : 'Design';
+      tag.textContent = project.slug === 'tu-tu-final-animation' ? '3D' : 'Design';
       glass.append(tag);
     }
     link.append(glass);
@@ -342,8 +391,9 @@ function showProject(project) {
     film.controls = true;
     film.playsInline = true;
     film.preload = 'none';
-    film.poster = asset(item.poster || project.thumb.s);
-    film.src = asset(item.s);
+    const poster = item.poster || project.thumb.s;
+    film.poster = poster ? asset(poster) : archivePoster(project);
+    film.src = asset(item.s, item.root);
     film.setAttribute('aria-label', project.name + ' — video ' + (index + 1));
     film.onplay = () => {
       article.querySelectorAll('video').forEach(other => {
@@ -365,7 +415,8 @@ function showProject(project) {
   const adjacent = projectDialog.querySelector('.adjacent');
   adjacent.replaceChildren();
   for (const direction of [-1, 1]) {
-    const next = projects[(projects.indexOf(project) + direction + projects.length) % projects.length];
+    const order = galleryOrder.includes(project) ? galleryOrder : projects;
+    const next = order[(order.indexOf(project) + direction + order.length) % order.length];
     const link = document.createElement('a');
     link.href = '#/work/' + next.slug;
     link.textContent = direction < 0 ? '← ' + next.name : next.name + ' →';
@@ -397,10 +448,10 @@ function route({initial = false, restore = false} = {}) {
       return;
     }
   }
-  const section = key === 'work' ? 'archive' : key || 'home';
+  const section = key === 'work' ? 'archive' : key || 'origin';
   if (section === 'archive') showArchive(new URLSearchParams(query).get('filter'));
-  const target = ['works', 'archive', 'about', 'contact'].includes(section) ? document.getElementById(section) : hero;
-  if (initial && target === hero) return;
+  const target = ['origin', 'works', 'archive', 'about', 'contact'].includes(section) ? document.getElementById(section) : hero;
+  if (initial && target.id === 'origin') return;
   target.scrollIntoView({behavior: initial || reduced ? 'instant' : 'smooth'});
   if (!target.contains(document.activeElement)) target.focus({preventScroll: true});
 }

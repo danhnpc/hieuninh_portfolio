@@ -9,7 +9,9 @@
   const root = document.documentElement;
   const $ = (selector) => document.querySelector(selector);
   const canvas = $('#forest');
-  const plate = $('.woodland img');
+  const woodland = $('.woodland');
+  const workSection = $('#works');
+  const plate = $('.habitat img');
   const moss = $('.moss');
   const dialog = $('#project');
   const cards = [...document.querySelectorAll('.feature')];
@@ -20,12 +22,23 @@
   const mix = (a, b, t) => a + (b - a) * t;
   const clamp = (n) => Math.max(0, Math.min(1, n));
   const smooth = (n) => clamp(n) ** 2 * (3 - 2 * clamp(n));
+  // Keep the forest running behind the solid page backgrounds.
+  const header = $('header');
+  function setForestDepth({ progress }) {
+    header.classList.toggle('on-page', progress >= .96);
+    workSection.style.setProperty('--glass-entry', smooth(progress / .62));
+  }
+  ScrollTrigger.create({
+    trigger: $('#home'), start: 'top top', end: 'bottom top',
+    onUpdate: setForestDepth, onRefresh: setForestDepth,
+  });
   const pose = { stage: 0, rise: 0, depth: 0 };
   const intro = { light: 0, growth: 0 };
   const pointer = { x: 0, y: 0, power: 0, pull: 0, wave: 0, burst: 0 };
   const uniforms = {
     time: { value: 0 },
     stage: { value: 0 },
+    clearing: { value: 0 },
     light: { value: 0 },
     wave: { value: 0 },
     screenSize: { value: [1, 1] },
@@ -47,9 +60,9 @@
   // The forest shaders use display RGB. Keep both ramps in that same space.
   const ramp = colors => colors.map(rgb =>
     new V(rgb >> 16, (rgb >> 8) & 255, rgb & 255).multiplyScalar(1 / 255));
-  // Forest to Harvest and Jade to Moonlight, at 20% scroll intervals.
-  const nature = ramp([0x418349, 0xa8cd52, 0xf5c549, 0xf7a634, 0xec802e, 0xc15b39]);
-  const midnight = ramp([0x106747, 0x249789, 0x287ac2, 0x49cbd9, 0xb4e4f1, 0x469f9d]);
+  // Keep the original canopy, then settle into olive and emerald at the edges.
+  const nature = ramp([0x47785e, 0x96be99, 0x648b70, 0x87aa83, 0x496b41, 0x739450]);
+  const midnight = ramp([0x106747, 0x249789, 0x275640, 0x2c6244, 0x416449, 0x31563e]);
   const daylightColor = new V();
   function sampleSpectrum(out, position, daylight) {
     position = Math.max(0, Math.min(position, nature.length - 1));
@@ -62,7 +75,7 @@
   function updateBotany(progress) {
     uniforms.season.value = progress;
     const daylight = atmosphere.daylight.value;
-    const position = progress * (nature.length - 1);
+    const position = progress * (nature.length - 1) + uniforms.clearing.value * 1.25 * (1 - progress);
     sampleSpectrum(uniforms.leafBase.value, position - .65, daylight);
     sampleSpectrum(uniforms.leafMid.value, position, daylight);
     sampleSpectrum(uniforms.leafTip.value, position + .72, daylight);
@@ -107,9 +120,9 @@
     `,
         `
       varying vec2 v;
-      uniform float time, stage, light, wave;
+      uniform float time, stage, light, wave, clearing;
       uniform vec3 sunTint, hazeTint;
-      uniform float sunStrength, hazeStrength;
+      uniform float sunStrength, hazeStrength, daylight;
       uniform vec2 sun, screenSize, seedPos;
       void main(){
         vec2 aspect=vec2(screenSize.x/screenSize.y,1.);
@@ -121,14 +134,17 @@
         float breaks=.5+.5*sin(23.*a+flutter*9.+1.6*sin(a*6.-time*.16));
         float dust=.55+.45*sin(63.*a+sin(27.*a+time*.18)*1.3+time*.09);
         float rays=pow(breaks,2.)*.38+pow(dust,5.)*.22+.21;
+        // Daylight favors the illuminated gaps in the canopy over diffuse glow.
+        rays=mix(rays,.09+.62*pow(breaks,3.)+.36*pow(dust,6.),daylight);
         float beam=exp(-a*a*4.8)*exp(-length(d)*1.7)*smoothstep(-.09,.16,d.y);
         float mist=.5+.5*sin(v.y*17.+sin(v.x*10.+time*.08)+time*.12);
         float glow=exp(-length(d)*5.8);
         float seed=exp(-length((v-seedPos)*aspect)*10.)*smoothstep(3.42,4.,stage);
-        vec3 tint=sunTint*(glow*.26+beam*rays*.61)*sunStrength
+        vec3 tint=sunTint*(glow*mix(.26,.16,daylight)+beam*rays*.61)*sunStrength
           +vec3(1.,.77,.42)*seed*.51
           +hazeTint*(.038+.045*mist)*sin(v.y*3.14)*hazeStrength;
-        tint=(tint+wave*beam*.12)*light;
+        vec3 canopy=sunTint*beam*rays*.24*sunStrength+vec3(.16,.125,.065)*seed;
+        tint=mix(tint+wave*beam*.12,canopy,clearing)*light;
         gl_FragColor=vec4(tint,tint.r);
       }`,
         {
@@ -181,7 +197,7 @@
     `
     varying vec3 tex;
     varying vec2 loc;
-    uniform float time,wave;
+    uniform float time,wave,clearing;
     uniform float ambient;
     uniform vec3 sunTint, leafBase, leafMid;
     uniform float daylight;
@@ -195,7 +211,13 @@
       float mask=tex.z*smoothstep(.22,.85,tex.y);
       c=mix(c,dye*.42,moss*mask*.8)+dye*lit*mask*(1.-daylight)*.18;
       float ripple=wave*exp(-pow(abs(length(loc)-1.7*(1.-wave))*5.,2.));
-      gl_FragColor=vec4(c*(.8+.26*ridge)*ambient+sunTint*vec3(.86,.747,.625)*(lit*(.32+ridge*.09)+ripple),1.);
+      vec3 bark=c*(.8+.26*ridge)*ambient+sunTint*vec3(.86,.747,.625)*(lit*(.32+ridge*.09)+ripple);
+      vec3 wood=mix(vec3(.105,.124,.095),vec3(.22,.215,.18),daylight);
+      float rim=pow(abs(cos(tex.x*6.283)),8.);
+      wood*=.9+.17*ridge+.11*moss;
+      wood+=vec3(.11,.091,.061)*rim*(.67+.33*ridge);
+      wood+=vec3(.85,.81,.58)*(lit*(.105+.08*daylight)+.1*ripple);
+      gl_FragColor=vec4(mix(bark,wood,clearing),1.);
     }`,
   );
   function writeLimb(limb, radius, growth) {
@@ -275,7 +297,7 @@
       varying vec2 v,screen,pigment;
       varying vec3 tint;
       varying float facing;
-      uniform float time,wave;
+      uniform float time,wave,clearing;
       uniform float ambient;
       uniform vec3 foliageTint, sunTint, leafBase, leafMid, leafTip;
       uniform float daylight;
@@ -288,11 +310,16 @@
         float u=smoothstep(0.,1.,v.x+.52*(pigment.y-.5)+.08*edge);
         vec3 dye=mix(leafBase,leafMid,smoothstep(0.,.55,u));
         dye=mix(dye,leafTip,smoothstep(.55,1.,u));
-        vec3 blade=mix(tint*foliageTint,dye*(.72+.20*pigment.y),pigment.x*(.7+.28*u));
+        vec3 leaf=tint*foliageTint;
+        leaf=mix(leaf,vec3(dot(leaf,vec3(.21,.72,.07))),daylight*.24);
+        vec3 blade=mix(leaf,dye*(.72+.20*pigment.y),pigment.x*(.7+.28*u));
         vec3 c=blade*(.43+.58*facing+.22*sin(v.x*3.14))*ambient+
           sunTint*vec3(1.,1.063,1.075)*(.23*spec+.095*vein+.16*pow(edge,7.)+flash*.65);
         c+=vec3(.32,.85,.92)*pigment.x*(1.-daylight)*(.26*vein+.09*exp(-edge*12.));
-        gl_FragColor=vec4(c,1.);
+        vec3 green=mix(blade,dye,.32)*(.55+.36*facing+.19*sin(v.x*3.14));
+        green*=mix(vec3(.64,.84,.68),vec3(1.,.96,.87),daylight);
+        green+=vec3(.92,.92,.67)*(.11*spec+.052*vein+.135*pow(edge,8.)+.16*flash);
+        gl_FragColor=vec4(mix(c,green,clearing),1.);
       }`,
       ),
       count,
@@ -322,7 +349,7 @@
       varying vec2 v;
       varying float lightness;
       varying vec3 tint;
-      uniform float ambient,daylight;
+      uniform float ambient,daylight,clearing;
       void main(){
         float edge=smoothstep(.66,1.,max(v.x,abs(v.y)));
         vec3 blush=mix(tint*vec3(.93,.65,.84),tint,daylight);
@@ -331,6 +358,8 @@
         petal=mix(petal,rim,.36*edge);
         petal*=.97+.03*cos(17.*v.y+2.*sin(v.x*4.));
         petal=mix(vec3(.99,.73,.32),petal,smoothstep(.1,.22,v.x));
+        vec3 soft=mix(petal,vec3(1.,.81,.78),.34)*mix(.83,1.,daylight);
+        petal=mix(petal,soft,clearing);
         gl_FragColor=vec4(petal*lightness*mix(1.,ambient,.44),1.);
       }`
     ), capacity);
@@ -352,7 +381,7 @@
       surface(
         `
       attribute float noise;
-      uniform float time,dpr,light,stage;
+      uniform float time,dpr,light,stage,clearing;
       uniform float pollenStrength,daylight,season;
       uniform vec3 pollenGold,pollenIvory,foliageTint;
       varying float lum;
@@ -363,6 +392,7 @@
         float bright=pow(noise,6.);
         gl_PointSize=dpr*(3.4+bright*15.)*pulse*clamp(1.+position.z*.001,.55,1.55);
         lum=light*pulse*(.52+bright*.51)*pollenStrength;
+        lum*=1.-clearing*.61;
         shade=mod(float(gl_VertexID),7.)<1.?vec3(.68,.85,.39)*foliageTint:mix(pollenGold,pollenIvory,noise*.78);
         float ice=(1.-daylight)*(1.-step(1.,mod(float(gl_VertexID),6.)));
         shade=mix(shade,mix(vec3(.21,.8,.9),vec3(.74,.94,1.),season),ice);
@@ -389,7 +419,8 @@
       camera = new T.PerspectiveCamera(43, 1, 1, 12000);
     const woods = new T.Group();
     woods.scale.y = -1;
-    scene.add(woods, sunbeams());
+    const rays = sunbeams();
+    scene.add(woods, rays);
     const path = gsap.timeline({ paused: true });
     let w, h, unit, mobile, count, leafCount, travel, seedX, seedY, scale, ratio;
     let routes, tracks, targets;
@@ -418,7 +449,7 @@
       void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
     `,
         `
-      uniform float time,stage,light;
+      uniform float time,stage,light,clearing;
       uniform float pollenStrength;
       uniform vec3 pollenGold;
       varying vec2 v;
@@ -428,7 +459,7 @@
         float streak=.21*exp(-v.y*v.y*5.)+.63*exp(-v.y*v.y*170.);
         float fade=smoothstep(0.,.024,v.x)*smoothstep(0.,.024,1.-v.x);
         float energy=(.12+.85*head)*light*fade*smoothstep(.0,.8,abs(stage-2.));
-        gl_FragColor=vec4(mix(pollenGold,vec3(1.,.91,.63),.35),streak*energy*pollenStrength);
+        gl_FragColor=vec4(mix(pollenGold,vec3(1.,.91,.63),.35),streak*energy*pollenStrength*(1.-clearing));
       }`,
         { transparent: true, depthWrite: false, blending: T.AdditiveBlending },
       ),
@@ -564,10 +595,8 @@
         about = rect('#about');
       const photo = rect('#about img'),
         grid = rect('.features');
-      const card = cards[0],
-        cw = card.offsetWidth,
-        ch = card.offsetHeight;
-      const gap = parseFloat(getComputedStyle($('.features')).gap);
+      const ch = cards[0].offsetHeight;
+      const rows = Math.round(grid.height / ch);
       const y = grid.top - work.top;
       const heroH = rect('#home').height;
       const C = w * 0.5,
@@ -584,16 +613,26 @@
       moss.style.left = seedX - scale * 2.725 + 'px';
       moss.style.top = seedY - scale * 0.62 + 'px';
       uniforms.seedPos.value = [seedX / w, (seedY - scale * 0.53) / h];
-      travel = mobile ? Math.max(0, y + 2 * ch + gap - h + 54) : 0;
+      travel = Math.max(0, y + grid.height - h + 54);
       const radius = Math.min(0.45 * w, heroH * 0.46);
+      const workCrown = Math.max(y - 18, h * .31);
+      const stacked = mobile || w <= 980;
+      const filterFloor = stacked ? rect('.filters').bottom - archive.top : 0;
       // Each stage supplies a left and right backbone. Child branches are regrown
       // from their joint coordinates, so the entire tree remains connected.
       routes = [-1, 1].map((sign) => {
         const edge = sign === 1 ? w : 0,
           outer = edge + sign * 0.13 * U;
-        const sideY = mobile && sign > 0 ? y + ch + gap : y;
-        const sideX = mobile ? edge : sign < 0 ? grid.left : grid.right;
-        const ax = mobile ? edge : A + sign * photo.width * 0.73;
+        // Specify the margin in projected screen coordinates. Compensate for
+        // perspective so the same branches stay clear of the type at any aspect.
+        const left = sign < 0;
+        const margin = (points) => curve(points.map(([x, y, z]) => {
+          const depth = 1 - z / camera.position.z;
+          return [C + (edge - sign * x - C) * depth, h / 2 + (y - h / 2) * depth, z];
+        }));
+        const inset = Math.min(w * .045, U * .085);
+        const reach = mobile ? w * .105 : Math.min(archive.width * .21, h * .36);
+        const crown = mobile ? .07 * h : Math.max(.075 * h, B - photo.height * .56);
         return [
           curve([
             [outer, H + radius * 0.83, -85],
@@ -602,41 +641,41 @@
             [C + sign * radius * 0.4, H - radius * 0.93, 4],
             [C + sign * radius * 0.11, H - radius * 1.02, 60],
           ]),
-          curve([
-            [outer, sideY + ch * 1.3, -74],
-            [sideX + sign * 28, sideY + ch * 0.82, -45],
-            [sideX + sign * 46, sideY + ch * 0.25, 4],
-            [sideX - sign * cw * 0.3, sideY - 22, 22],
-            [sideX - sign * cw * 0.87, sideY - 10, 12],
+          margin(left ? [
+            [-inset, h * .96, -80], [inset * .32, h * .73, -52],
+            [inset * .18, h * .53, -18], [inset * .64, h * .37, 5],
+            [reach * .65, workCrown, 19],
+          ] : [
+            [-inset, workCrown * .54, -94], [inset * .26, workCrown + .055 * U, -56],
+            [inset * .46, h * .48, -22], [inset * .36, h * .72, 0],
+            [reach * .82, h * .89, 16],
           ]),
-          mobile
-            ? curve([
-                [outer, Y + 315, -48],
-                [edge, Y + 176, -15],
-                [X + sign * 61, Y + 36, 0],
-                [X + sign * 45, Y - 30, 10],
-                [X + sign * 8, Y - 63, 12],
-              ])
-            : curve([
-                [X - sign * U * 0.11, h * 1.19, -105],
-                [X + sign * U * 0.035, h * 0.85, -80],
-                [X + sign * U * 0.12, Y + U * 0.1, -12],
-                [X + sign * U * 0.225, Y - U * 0.1, 24],
-                [X + sign * U * 0.27, Y - U * 0.32, 48],
-              ]),
-          curve([
-            [ax + sign * U * 0.29, B + U * 0.48, -88],
-            [ax, B + U * 0.12, -55],
-            [A + sign * photo.width * 0.6, B - photo.height * 0.38, 8],
-            [A + sign * photo.width * 0.3, B - photo.height * 0.58, 12],
-            [A + sign * photo.width * 0.18, B - photo.height * 0.66, 23],
+          margin(left ? [
+            [-inset * .58, h * 1.12, -74], [inset * .47, h * .91, -37],
+            [inset, h * .79, -14], [reach * .56, h * .7, 4],
+            [reach, h * .65, 24],
+          ] : [
+            [-inset, filterFloor - h * .08, -96], [inset * .37, filterFloor + h * .12, -52],
+            [inset * .29, h * .36 + filterFloor * .54, -26], [inset * .71, h * .53 + filterFloor * .25, 0],
+            [inset * 1.26, h * .61, 19],
           ]),
-          curve([
-            [seedX + sign * scale * 1.92, seedY + scale * 0.68, -120],
-            [seedX + sign * scale * 1.4, seedY + scale * 0.48, -84],
-            [seedX + sign * scale * 1.14, seedY + scale * 0.39, -25],
-            [seedX + sign * scale * 0.7, seedY + scale * 0.16, 0],
-            [seedX, seedY, 12],
+          margin(left ? [
+            [-inset, h * .91, -87], [inset * .36, B + photo.height * .13, -54],
+            [inset * .94, B - photo.height * .29, -19], [A * .5, crown, 5],
+            [A * .98, crown - .013 * h, 16],
+          ] : [
+            [-inset, -h * .06, -111], [inset * .53, h * .09, -72],
+            [inset * 1.1, h * .17, -45], [reach * .66, h * .21, -15],
+            [reach * .8, h * .19, 8],
+          ]),
+          margin(left ? [
+            [-inset, -h * .11, -80], [inset * .46, h * .1, -53],
+            [inset * 1.21, h * .21, -16], [reach * .59, h * .25, 0],
+            [reach * 1.1, h * .23, 19],
+          ] : [
+            [-inset, h * 1.09, -77], [inset * .48, h * .81, -47],
+            [inset * .38, h * .64, -22], [inset * 1.04, h * .45, 2],
+            [reach * .85, h * .31, 19],
           ]),
         ];
       });
@@ -650,8 +689,8 @@
           cos = Math.cos(a);
         tracks[0].push(new V(C + cos * radius * 0.89, H + (sin * 0.83 + cos * 0.14) * radius, 90 * sin));
         tracks[1].push(
-          mobile
-            ? new V(C + cos * w * 0.46, y + ch + gap / 2 + Math.sin(2 * a) * ch * 1.07, 105 * sin)
+          rows > 1
+            ? new V(C + cos * w * 0.46, y + grid.height / 2 + Math.sin(2 * a) * grid.height * .53, 105 * sin)
             : new V(C + sin * grid.width * 0.54, y + ch * (0.5 + 0.62 * Math.sin(2 * a)), 115 * cos),
         );
         tracks[2].push(
@@ -681,7 +720,8 @@
       ];
       path.clear();
       Object.assign(pose, { stage: 0, rise: 0, depth: 0 });
-      let last = 0;
+      // Hold the first forest pose until the opening has fully receded.
+      let last = $('#home').offsetTop;
       function frame(at, stage, depth, rise = travel) {
         const duration = Math.max(0.01, at - last);
         path.to(pose, { stage, depth, rise, duration, ease: 'sine.inOut' }, last);
@@ -713,16 +753,17 @@
     }
     function grow(t) {
       const U = unit;
-      const size = mix(mobile ? 6 : 11, mobile ? 4 : 16, archiveWeight);
+      const edge = uniforms.clearing.value;
+      const size = mix(mobile ? 6 : 11, mobile ? 7 : 21, edge);
       // Start with enough branch length to carry the opening clusters.
       const growth = mix(.66, 1, intro.growth);
-      const release = 1 - 0.74 * smooth(1 - Math.abs(pose.stage - 3));
+      const release = 1 - edge * (mobile ? .42 : .23);
       for (const limb of limbs) {
         if (limb === stem) continue;
         const { side, level, parent, bend, attach, spine } = limb;
         const s = routes[side > 0 ? 1 : 0];
         const length =
-          U * (level === 1 ? 0.145 : 0.073) * (0.67 + 0.65 * bend) * release * (1 - 0.76 * warmth);
+          U * (level === 1 ? 0.145 : 0.073) * (0.67 + 0.65 * bend) * release;
         const extent =
           clamp(growth * 1.6 - level * 0.28) *
           (0.93 + 0.07 * archiveWeight) *
@@ -733,8 +774,10 @@
           const v = spine[j],
             q = j / steps;
           if (!parent) {
-            morph(v, s[step][j], s[step + 1][j]);
-            v.x += px * 14 + q * 5 * Math.sin(t * 0.27 + j * 0.37);
+            v.lerpVectors(s[step][j], s[step + 1][j], blend);
+            v.y -= archiveWeight * (pose.depth - 2) * U * (side === 1 ? .13 : .055);
+            v.x += px * (14 - edge * 8 * (1 - q)) + q * 5 * Math.sin(t * 0.27 + j * 0.37);
+            v.x += edge * (1 - q) * Math.sin(j * 1.24 + side) * (mobile ? 1.5 : 4);
             v.y += py * 11 + q * 5 * Math.cos(t * 0.38 + side);
           } else {
             const dist = length * q * extent;
@@ -746,7 +789,7 @@
           }
         }
         limb.growth = extent;
-        writeLimb(limb, size * [1, 0.33, 0.102][level] * release * (1 - warmth), extent);
+        writeLimb(limb, size * [1, 0.33, 0.102][level] * release, extent);
       }
       for (const { rock, dx, size } of rocks) {
         rock.visible = warmth > 0.01;
@@ -763,7 +806,7 @@
         const u = j / steps;
         stem.spine[j].set(
           seedX + scale * (0.08 * Math.sin(u * 5) + 0.037 * Math.sin(t * 0.86) * u) + px * 11,
-          seedY + scale * (0.14 - u * 0.82 * warmth),
+          seedY + scale * (0.14 + (1 - warmth) - u * 0.82 * warmth),
           40,
         );
       }
@@ -782,17 +825,15 @@
       }
     }
     function bloom(t) {
-      const progress = uniforms.season.value;
       const flowering = mobile ? compactBloom : fullBloom;
-      // Interpolate the five coverage targets over the entire ScrollTrigger.
-      const coverage = .225 + .60 * progress - .20 * Math.max(0, progress - .75);
+      const coverage = .225 + smooth((pose.stage - .36) / .81) * .1 + .065 * warmth;
       let index = 0;
       function blossom(limb, node, scaleFactor, color, age) {
         const open = smooth((age - .025) / .105);
-        // Keep flowers rooted in the foliage as the forks settle onto the moss.
+        // Keep flowers rooted in the foliage as the branches move outwards.
         const growth = limb === stem ? warmth : smooth((limb.growth - node / steps) * 7);
         const size = (mobile ? 11 : 16) * scaleFactor * (.82 + .27 * limb.bend) * growth
-          * smooth(age / .046) * (.48 + .52 * open) * (limb === stem ? 1 : 1 - .21 * warmth);
+          * smooth(age / .046) * (.48 + .52 * open) * (limb === stem ? 1 : 1 - .22 * uniforms.clearing.value);
         if (size < .1) return;
         transform.position.copy(limb.spine[node]);
         transform.position.z += 12;
@@ -818,7 +859,7 @@
       // Detached petals follow the existing leaf paths, in the same draw call.
       for (let i = 0; i < (mobile ? 3 : 5); i++) {
         const { u, v, q } = samples[500 + i];
-        const size = (mobile ? 8 : 12) * (.6 + .4 * v) * smooth((progress - .68 - .18 * q) * 8);
+        const size = (mobile ? 8 : 12) * (.6 + .4 * v) * smooth((pose.stage - .55 - .45 * q) * 3);
         if (size < .25) continue;
         fly(transform.position, u + .026 * t);
         transform.position.x += (q - .5) * unit * .2;
@@ -836,8 +877,7 @@
     function wind(t) {
       const limit = leafCount - 3;
       const attached = Math.floor(limit * 0.77);
-      const drift = 1 - Math.abs(pose.stage - 3);
-      const release = smooth(drift) * 0.91;
+      const release = smooth(1 - Math.abs(pose.stage - 3)) * .035;
       for (let i = 0; i < leafCount; i++) {
         const { u, v, z, q, r } = samples[i];
         const spin = t * (0.25 + 0.43 * v) + q * tau;
@@ -864,7 +904,7 @@
             angle += release * Math.sin(spin * 0.36) * 1.7;
             len *= 1 - release * 0.44;
           }
-          if (warmth > 0) len *= 1 - warmth * 0.64;
+          len *= 1 - .22 * smooth((pose.stage - .18) / .8);
         } else {
           fly(pos, u + t * (0.011 + z * 0.014));
           pos.x += (q - 0.5) * unit * 0.22;
@@ -872,7 +912,7 @@
           pos.z += (v - 0.52) * unit * 0.39;
           pos.x += px * (22 + pos.z * 0.14);
           pos.y += py * (19 + pos.z * 0.15);
-          len *= 0.63 * intro.growth * (1 - 0.57 * warmth);
+          len *= 0.63 * intro.growth * (1 - smooth((pose.stage - q * .38) / .55) * (r < .075 ? .52 : 1));
           attract(pos, 1);
         }
         transform.position.copy(pos);
@@ -889,7 +929,7 @@
       leaves.instanceMatrix.needsUpdate = true;
     }
     function dust(t) {
-      for (let j = 0; j <= 180; j++) {
+      for (let j = 0; trail.visible && j <= 180; j++) {
         const u = j / 180;
         fly(pos, u);
         const x = pos.x + Math.sin(t * 0.46 + tau * u * 3) * 7;
@@ -901,12 +941,14 @@
         ribbon.setXYZ(2 * j, x - fx, y - fy, pos.z);
         ribbon.setXYZ(2 * j + 1, x + fx, y + fy, pos.z);
       }
-      ribbon.needsUpdate = true;
+      if (trail.visible) ribbon.needsUpdate = true;
       const attr = motes.geometry.attributes.position;
-      for (let i = 0; i < count; i++) {
+      const active = Math.floor(count * (1 - .82 * uniforms.clearing.value));
+      motes.geometry.setDrawRange(0, active);
+      for (let i = 0; i < active; i++) {
         const { u, v, z, q, r } = samples[i];
         const a = q * tau + t * (0.24 + z * 0.46);
-        if (i < count * 0.42) {
+        if (i < active * 0.42) {
           // Ambient pollen rises through the whole view at different depths.
           pos.set(
             w * u + Math.sin(a) * 26,
@@ -954,6 +996,12 @@
       trigger;
     function draw(time) {
       if (time + 0.001 < next || !w || !h) return;
+      // Keep the scene ready without drawing unseen frames behind the film.
+      // Warm up before the first visible forest frame.
+      if (elapsed > .15 && woodland.style.opacity === '0' && scrollY < window.innerHeight * .32) {
+        last = time;
+        return;
+      }
       const interval = 1 / (mobile ? 30 : 60);
       next = (time - next >= interval ? time : next) + interval;
       const delta = time - last;
@@ -975,19 +1023,13 @@
       blend = pose.stage - step;
       warmth = smooth((pose.stage - 3.15) / 0.85);
       archiveWeight = 1 - clamp(Math.abs(pose.stage - 2));
-      moss.style.opacity = Math.max(warmth, mobile ? 0 : archiveWeight * 0.6);
+      uniforms.clearing.value = smooth((pose.stage - .045) / .82);
+      trail.visible = uniforms.clearing.value < 1;
+      moss.style.opacity = warmth * .86;
       px = pointer.power * (pointer.x / w - 0.5);
       py = pointer.power * (pointer.y / h - 0.5);
-      const floorX = archiveWeight * (w * 0.18 - seedX);
-      const floorY = archiveWeight * (h * 0.92 - seedY);
-      moss.style.transform =
-        'translate3d(' +
-        (px * 11 + floorX) +
-        'px,' +
-        (floorY + (1 - warmth - archiveWeight) * scale) +
-        'px,0)';
-      plate.style.opacity =
-        0.93 - 0.22 * Math.max(archiveWeight, 1 - Math.abs(pose.stage - 3)) - 0.26 * warmth;
+      moss.style.transform = 'translate3d(' + px * 11 + 'px,' + (1 - warmth) * scale + 'px,0)';
+      plate.style.opacity = .93 - .08 * smooth(pose.stage);
       updateBotany(path.progress());
       uniforms.time.value = elapsed;
       uniforms.light.value = intro.light;
@@ -1025,12 +1067,6 @@
         const rect = card.getBoundingClientRect();
         const dx = x - rect.left,
           dy = y - rect.top;
-        gsap.to(card, {
-          rotationX: (0.5 - dy / rect.height) * 6,
-          rotationY: (dx / rect.width - 0.5) * 8,
-          duration: 0.85,
-          overwrite: 'auto',
-        });
         if (Math.min(dx, rect.width - dx) < Math.min(dy, rect.height - dy))
           x = dx < rect.width / 2 ? rect.left - 8 : rect.right + 8;
         else y = dy < rect.height / 2 ? rect.top - 8 : rect.bottom + 8;
@@ -1047,9 +1083,6 @@
     }
     function release() {
       gsap.to(pointer, { power: 0, pull: 0, duration: 1, overwrite: 'auto' });
-    }
-    function flat(e) {
-      gsap.to(e.currentTarget, { rotationX: 0, rotationY: 0, duration: 1.1, overwrite: 'auto' });
     }
     function pulse(e) {
       const item = e.target.closest('.catalogue a,.email');
@@ -1074,7 +1107,7 @@
         animation: path,
         start: 0,
         end: 'max',
-        scrub: 0.84,
+        scrub: true,
         onRefreshInit: layout,
       });
       path.eventCallback('onUpdate', () => {
@@ -1094,7 +1127,6 @@
       document.addEventListener('pointerover', pulse);
       document.addEventListener('focusin', pulse);
       document.addEventListener('visibilitychange', playback);
-      cards.forEach((card) => card.addEventListener('pointerleave', flat));
       resizer.observe($('main'));
       modals.observe(dialog, { attributes: true, attributeFilter: ['open'] });
       playback();
@@ -1112,16 +1144,19 @@
       document.removeEventListener('pointerover', pulse);
       document.removeEventListener('focusin', pulse);
       document.removeEventListener('visibilitychange', playback);
-      gsap.killTweensOf([intro, pointer, ...cards]);
-      cards.forEach((card) => card.removeEventListener('pointerleave', flat));
-      gsap.set(cards, { clearProps: 'transform' });
+      gsap.killTweensOf([intro, pointer]);
       plate.style.transform = '';
       plate.style.opacity = '';
       moss.style.opacity = 0;
       heading.style.opacity = '';
       heading.style.transform = '';
     }
-    return { start, stop };
+    function refreshLighting() {
+      if (!trigger || !w || !h) return;
+      next = 0;
+      draw(gsap.ticker.time);
+    }
+    return { start, stop, refreshLighting };
   }
   let engine;
   function sync() {
@@ -1142,7 +1177,17 @@
     engine?.stop();
   });
   canvas.addEventListener('webglcontextrestored', sync);
-  window.addEventListener('portfolio-theme', () => updateAtmosphere(!engine || canvas.hidden));
+  window.addEventListener('portfolio-theme', () => {
+    const covered = root.classList.contains('theme-switching');
+    updateAtmosphere(covered || !engine || canvas.hidden);
+    if (covered) engine?.refreshLighting();
+  });
+  // Copy the just-rendered frame before WebGL clears its drawing buffer.
+  window.addEventListener('forest-snapshot', ({ detail }) => {
+    if (canvas.hidden) return;
+    engine.refreshLighting();
+    detail.getContext('2d').drawImage(canvas, 0, 0);
+  });
   window.addEventListener('portfolio-theme-motion', () => {
     if (theme.reduceMotion) updateAtmosphere(true);
   });
